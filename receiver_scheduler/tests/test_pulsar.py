@@ -9,6 +9,7 @@ route. Nothing here opens the radio or runs GNU Radio.
 """
 import math
 import os
+import sys
 
 import h5py
 import numpy as np
@@ -376,3 +377,29 @@ def test_a_whole_second_clock_error_is_taken_out_of_the_marks(tmp_path, attrs, e
     assert marks[:, 1].tolist() == pytest.approx([1793636775.2 - err, 1793636780.25 - err])
     assert PF.pps_timed(attrs) == int(attrs["time_source"] == "pps"
                                       and (attrs["time_pps_verified"] == 1 or err != 0))
+
+
+def test_a_recording_still_being_written_is_recognised(tmp_path):
+    """Plotting a live run must not write its partial TOAs: they change
+    pulsar_timing/, and with it the cache key of every pulsar plot.
+
+    The writer is a separate process, as the receiver is: within one process
+    HDF5 hands a second open the handle it already has, and no lock refuses."""
+    import subprocess
+    path = str(tmp_path / "live_pulsar.h5")
+    writer = subprocess.Popen(
+        [sys.executable, "-c",
+         "import h5py, sys\n"
+         "w = h5py.File(sys.argv[1], 'w', libver='latest')\n"
+         "w.create_dataset('power', shape=(0, 1), maxshape=(None, 1), dtype='f4')\n"
+         "w.swmr_mode = True\n"
+         "print('open', flush=True)\n"
+         "sys.stdin.read()\n"
+         "w.close()\n", path],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    try:
+        assert writer.stdout.readline().strip() == "open"
+        assert PF.being_written(path) is True
+    finally:
+        writer.communicate("", timeout=30)
+    assert PF.being_written(path) is False

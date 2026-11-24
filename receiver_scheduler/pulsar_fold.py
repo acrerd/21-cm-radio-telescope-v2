@@ -806,6 +806,19 @@ def _stack_alignment_label(aligned):
     return "\naligned for %+.2f ms/day of drift" % (aligned["slope"] * period_at(aligned["t_ref"]) * 1e3)
 
 
+def being_written(path):
+    """Whether the receiver still has the recording open for writing.
+
+    A plain open is refused while the writer holds the file (it is in SWMR
+    mode, which readers must ask for), and allowed once it has closed it."""
+    import h5py
+    try:
+        h5py.File(path, "r").close()
+        return False
+    except (BlockingIOError, OSError):
+        return True
+
+
 def plot_recording(path, out_path, pulsar=None, pdf_path=None):
     """Reduce a pulsar-mode recording and draw it.
 
@@ -832,11 +845,16 @@ def plot_recording(path, out_path, pulsar=None, pdf_path=None):
     if timing:
         try:
             # Profile first: a piece of a pulsar-monitor session needs its own
-            # stored beside the others for the session's combined TOA.
-            T.cache_profile(path, r["toa"], attrs)
-            toas = T.writable(T.timing_toas(path, (r, attrs), segments=4))
-            if toas:
-                T.write_tim(toas)
+            # stored beside the others for the session's combined TOA. Not for
+            # a run still recording: its partial TOAs are replaced when it
+            # ends anyway, and writing them changes pulsar_timing/, which is
+            # part of every pulsar plot's cache key - looking at the live run
+            # threw away the finished run's pre-rendered plot (2026-11-16).
+            if not being_written(path):
+                T.cache_profile(path, r["toa"], attrs)
+                toas = T.writable(T.timing_toas(path, (r, attrs), segments=4))
+                if toas:
+                    T.write_tim(toas)
             fitres = T.timing_fit()
             acc = T.accumulated_profile(fold_missing=True, calibrated=True, timing=fitres)
         except Exception as exc:                          # noqa: BLE001 - the plot still draws
