@@ -1,0 +1,21 @@
+{
+ "name": "20261116_153016_pulsar.h5_s0",
+ "recording": "20261116_153016_pulsar.h5",
+ "t_unix": 1794851062.99103,
+ "mjd": "61360.7391549887729",
+ "err_us": 399.90693841686925,
+ "freq_mhz": 1411.93,
+ "band_centre_mhz": 1412.9999999999982,
+ "snr": 13.280731029571607,
+ "tau": -0.010644156482920053,
+ "sigma_tau": 0.0005596925154385577,
+ "chi2_red": 1.0,
+ "tobs_s": 16080.0,
+ "bw_mhz": 32.0,
+ "pps": 1,
+ "time_source": "pps",
+ "time_marks_exact": 1,
+ "template": "epn_hx97b_1410",
+ "toa_bins": 1024,
+ "phase_offset": 0.3105
+}

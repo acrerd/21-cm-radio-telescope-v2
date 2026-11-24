@@ -203,7 +203,7 @@ cp build-acre/src/prepfold build-acre/src/libpresto.so /home/astro/opt/presto-ac
   - It is **deliberately not a systemd service**, and must not come up unattended.
   - It binds to loopback on purpose: it has no authentication.
 - **PlatformIO** (only for ESP32 or Due firmware): `python3 -m venv ~/.platformio/penv && ~/.platformio/penv/bin/pip install platformio`. Builds per CLAUDE.md, using `~/.platformio/penv/bin/pio`.
-- **Remote access:** ssh with port forwarding for the web UIs, and waypipe for applications. See `docs/SSH_ACCESS.txt`, `docs/ettus3-tunnel.bat` and `docs/OBSERVATORY_HOST_SETUP.md` §10. A new host key means updating `known_hosts` on the remote machines.
+- **Remote access:** ssh with port forwarding for the web UIs, and waypipe for applications. See `docs/SSH_ACCESS.txt`, `docs/ettus3-tunnel.bat` and `docs/OBSERVATORY_HOST_SETUP.md` §10. A new host key means updating `known_hosts` on the remote machines. VS Code Remote-SSH: `~/.vscode-server/data/Machine/settings.json` sets `"python.defaultInterpreterPath": "/home/astro/radioconda/bin/python"` (2026-11-24); without it a laptop's own user setting (a Windows Miniconda path) is carried over and the Python extension reports it unresolvable on every connect.
 - **Claude:** install Claude Code. Copy the project memory folder (§8). `CLAUDE.md` in the repository carries the rest.
 
 ---
