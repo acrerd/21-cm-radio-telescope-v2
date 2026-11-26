@@ -2466,6 +2466,150 @@ class TestHomeFirst:
         assert meta['homed_first'] is False
 
 
+
+class TestHomingFallbackZero:
+    """The Due has two azimuth zeros: the first edge after the switch's
+    current cut, and - when no edge follows the cut - the first edge of the
+    creep. They are ~0.37 deg of sky apart (Sun tracks of 2026-11-11 and
+    11-26), so a homing that reports the fallback is run again."""
+
+    CUT = "Homing: Az zero on the first edge after the current cut (cut 1.10->-0.49 A, cut->edge 430 ms, coast 0 pulses beyond it, reed HIGH at rest)"
+    FALLBACK = ["Homing: Az no edge followed the current cut - zeroing on the first edge of the creep",
+                "Homing: Az zero on first edge of the creep (fallback; reed LOW at rest, edge after 290 ms, levels L>H@290)"]
+
+    def test_the_zero_is_read_from_the_dues_lines(self):
+        assert sched.homing_az_zero([self.CUT]) == "cut_edge"
+        assert sched.homing_az_zero(self.FALLBACK) == "fallback"
+        assert sched.homing_az_zero(["Homing: Drive to limits..."]) is None
+        # lines of an earlier homing still in the serial log: the latest wins
+        assert sched.homing_az_zero(self.FALLBACK + [self.CUT]) == "cut_edge"
+        assert sched.homing_az_zero([self.CUT] + self.FALLBACK) == "fallback"
+
+    def _run(self, zeros):
+        results = [{"status": "Ready", "counters": {"first": {"alt": -1.0, "az": -0.5}, "second": {},
+                                                    "az_zero": z}} for z in zeros]
+        with patch.object(sched, '_srt_home_once', side_effect=results) as once:
+            out = sched.srt_home_with_report()
+        return out, once.call_count
+
+    def test_a_normal_homing_is_run_once(self):
+        out, calls = self._run(["cut_edge"])
+        assert calls == 1 and out["counters"]["homing_attempts"] == 1
+
+    def test_a_fallback_homing_is_run_again(self):
+        out, calls = self._run(["fallback", "cut_edge"])
+        assert calls == 2
+        assert out["counters"]["az_zero"] == "cut_edge" and out["counters"]["homing_attempts"] == 2
+
+    def test_it_gives_up_after_the_retries_and_carries_on(self):
+        n = sched.HOMING_FALLBACK_RETRIES + 1
+        out, calls = self._run(["fallback"] * (n + 2))
+        assert calls == n
+        assert out["counters"]["az_zero"] == "fallback" and out["counters"]["homing_attempts"] == n
+
+    def test_an_unreadable_zero_is_not_retried(self):
+        # a Due too old to print the line, or a line the serial log lost
+        out, calls = self._run([None])
+        assert calls == 1
+
+    def test_a_failed_homing_still_raises(self):
+        with patch.object(sched, '_srt_home_once', side_effect=RuntimeError("Telescope homing failed: Az stall")):
+            with pytest.raises(RuntimeError):
+                sched.srt_home_with_report()
+
+
+class TestStowRetryAndMountWatch:
+    """2026-11-26: with the link to the controller failing, the Sun monitor's
+    stow was sent once, failed, and was forgotten; the dish followed the Sun
+    for 45 minutes while the page said Idle."""
+
+    def setup_method(self):
+        sched._stow_owed.update(since=None, attempts=0, last=0.0)
+        sched._mount_seen.update(at=0.0, tracking=None, target="", warned=False)
+
+    teardown_method = setup_method
+
+    @patch.object(sched, 'SRT_CONTROLLER_URL', 'http://controller')
+    def test_a_failed_stow_is_owed_and_a_good_one_clears_it(self):
+        with patch.object(sched, 'srt_api_call', return_value=None):
+            assert sched.srt_go_position("stow", 90, 180) is False
+        assert sched._stow_owed["since"] is not None
+        with patch.object(sched, 'srt_api_call', return_value={"ok": True}):
+            assert sched.srt_go_position("stow", 90, 180) is True
+        assert sched._stow_owed["since"] is None
+
+    @patch.object(sched, 'SRT_CONTROLLER_URL', 'http://controller')
+    def test_a_failed_goto_that_is_not_a_stow_owes_nothing(self):
+        with patch.object(sched, 'srt_api_call', return_value=None):
+            assert sched.srt_go_position("target", 30, 100) is False
+        assert sched._stow_owed["since"] is None
+
+    @patch.object(sched, 'SRT_CONTROLLER_URL', 'http://controller')
+    def test_the_stow_is_sent_again_until_it_lands(self):
+        sched._stow_owed.update(since=time.time() - 60, attempts=1, last=0.0)
+        with patch.object(sched, 'hardware_in_use', return_value=None), \
+             patch.object(sched, 'srt_api_call', return_value=None) as call:
+            sched.stow_retry()
+            assert call.call_args.args[0] == "/go-home"
+            assert sched._stow_owed["since"] is not None and sched._stow_owed["attempts"] == 2
+            sched.stow_retry()                      # inside STOW_RETRY_S: not sent again
+            assert call.call_count == 1
+        sched._stow_owed["last"] = 0.0
+        with patch.object(sched, 'hardware_in_use', return_value=None), \
+             patch.object(sched, 'srt_api_call', return_value={"ok": True}):
+            sched.stow_retry()
+        assert sched._stow_owed["since"] is None
+
+    @patch.object(sched, 'SRT_CONTROLLER_URL', 'http://controller')
+    def test_a_stow_is_not_sent_over_something_that_has_taken_the_mount(self):
+        sched._stow_owed.update(since=time.time() - 60, attempts=1, last=0.0)
+        with patch.object(sched, 'hardware_in_use', return_value="a Sun scan is running"), \
+             patch.object(sched, 'srt_api_call') as call:
+            sched.stow_retry()
+        call.assert_not_called()
+        assert sched._stow_owed["since"] is None
+
+    @patch.object(sched, 'SRT_CONTROLLER_URL', 'http://controller')
+    def test_it_gives_up_after_half_an_hour(self):
+        sched._stow_owed.update(since=time.time() - sched.STOW_RETRY_GIVE_UP_S - 5, attempts=99, last=0.0)
+        with patch.object(sched, 'hardware_in_use', return_value=None), \
+             patch.object(sched, 'srt_api_call') as call:
+            sched.stow_retry()
+        call.assert_not_called()
+        assert sched._stow_owed["since"] is None
+
+    @patch.object(sched, 'SRT_CONTROLLER_URL', 'http://controller')
+    def test_nothing_owed_nothing_sent(self):
+        with patch.object(sched, 'srt_api_call') as call:
+            sched.stow_retry()
+        call.assert_not_called()
+
+    @patch.object(sched, 'SRT_CONTROLLER_URL', 'http://controller')
+    def test_idle_with_the_mount_tracking_is_reported(self):
+        with patch.object(sched, 'hardware_in_use', return_value=None), \
+             patch.object(sched, 'srt_get_tracking', return_value={"enabled": True, "target_name": "Sun"}):
+            sched.mount_watch()
+        st = sched.mount_status()
+        assert st["tracking"] is True and st["target"] == "Sun" and st["stow_owed"] is False
+        sched._mount_seen["at"] = 0.0
+        with patch.object(sched, 'hardware_in_use', return_value=None), \
+             patch.object(sched, 'srt_get_tracking', return_value={"enabled": False}):
+            sched.mount_watch()
+        assert sched.mount_status()["tracking"] is False
+
+    @patch.object(sched, 'SRT_CONTROLLER_URL', 'http://controller')
+    def test_the_mount_is_not_watched_while_the_scheduler_has_it(self):
+        with patch.object(sched, 'hardware_in_use', return_value="a horizon scan is running"), \
+             patch.object(sched, 'srt_get_tracking') as tr:
+            sched.mount_watch()
+        tr.assert_not_called()
+        assert sched.mount_status()["tracking"] is None
+
+    def test_status_carries_the_mount(self):
+        client = sched.app.test_client()
+        data = client.get('/api/status').get_json()
+        assert set(data["mount"]) >= {"tracking", "target", "stow_owed"}
+
 # =============================================================================
 # Start/stop responsiveness during slews
 # =============================================================================

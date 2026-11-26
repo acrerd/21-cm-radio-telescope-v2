@@ -210,7 +210,16 @@
                     currentObs = null;
                 } else {
                     dot.classList.remove('running');
-                    text.textContent = 'Idle' + nextObsCountdown() + pulsarNotice(data);
+                    // Idle is the scheduler's state. The mount can still be
+                    // tracking: a stop that never reached the controller, or a
+                    // target set from the controller's own page (2026-11-26).
+                    const mnt = data.mount || {};
+                    const mountNote = mnt.tracking
+                        ? ' \u2014 but the mount is tracking ' + (mnt.target || 'a target')
+                          + (mnt.stow_owed ? ' (stow failed, retrying)' : '')
+                        : (mnt.stow_owed ? ' \u2014 stow failed, retrying' : '');
+                    if (mnt.tracking || mnt.stow_owed) dot.classList.add('running');
+                    text.textContent = 'Idle' + mountNote + nextObsCountdown() + pulsarNotice(data);
                     btn.style.display = 'none';
                     if (wasRunning === true) playStopSound();
                     currentObs = null;

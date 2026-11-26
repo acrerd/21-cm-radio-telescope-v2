@@ -1149,10 +1149,111 @@ def srt_go_position(name: str, alt: float, az: float) -> bool:
             log.info("Telescope running the physical homing sequence")
         else:
             log.info("Telescope going to %s (Alt=%.1f° Az=%.1f°)", name, alt, az)
+        if name == "stow":
+            _stow_owed.update(since=None, attempts=0)
         return True
     else:
-        log.error("Failed to send telescope to %s: %s", name, result)
+        if name == "stow":
+            # Not left there: the controller goes on tracking whatever it was
+            # tracking, with the scheduler calling the telescope idle
+            # (2026-11-26). stow_retry() sends it again until it lands.
+            if _stow_owed["since"] is None:
+                _stow_owed.update(since=time.time(), attempts=1, last=time.time())
+            log.error("Failed to send telescope to stow: %s - the controller may still be "
+                      "tracking; the stow will be sent again every %d s", result, STOW_RETRY_S)
+        else:
+            log.error("Failed to send telescope to %s: %s", name, result)
         return False
+
+
+# A stow the controller never received (srt_go_position), and how it is retried.
+STOW_RETRY_S = 10               # between attempts
+STOW_RETRY_GIVE_UP_S = 1800     # a link down for half an hour needs a person, not a loop
+_stow_owed = {"since": None, "attempts": 0, "last": 0.0}
+
+
+def stow_retry():
+    """Send again a stow the controller did not receive, from the scheduler's
+    loop, until it lands, something else takes the mount, or half an hour
+    has passed.
+
+    On 2026-11-26 the link to the controller was dropping three packets in
+    four (an upgraded NetworkManager fighting its own old dnsmasq). The Sun
+    monitor's stow at 13:09 failed, once, and that was the end of it: the
+    dish followed the Sun for another three quarters of an hour while the
+    page said Idle, until the controller parked itself at its own horizon."""
+    if _stow_owed["since"] is None or not SRT_CONTROLLER_URL:
+        return
+    now = time.time()
+    if now - _stow_owed["last"] < STOW_RETRY_S:
+        return
+    with process_lock:
+        taken = observation_starting or (current_process is not None and current_process.poll() is None)
+    claimant = "an observation is starting or recording" if taken else hardware_in_use()
+    if claimant:
+        log.info("Stow no longer owed: %s", claimant)
+        _stow_owed.update(since=None, attempts=0)
+        return
+    if now - _stow_owed["since"] > STOW_RETRY_GIVE_UP_S:
+        log.error("Stow NOT sent after %d attempts in %d min - the controller cannot be reached; "
+                  "the mount is wherever the controller left it", _stow_owed["attempts"],
+                  STOW_RETRY_GIVE_UP_S // 60)
+        _stow_owed.update(since=None, attempts=0)
+        return
+    _stow_owed["last"] = now
+    _stow_owed["attempts"] += 1
+    result = srt_api_call("/go-home")
+    if result and result.get("ok"):
+        log.info("Telescope going to stow: sent on attempt %d, %.0f s after the first failed",
+                 _stow_owed["attempts"], now - _stow_owed["since"])
+        _stow_owed.update(since=None, attempts=0)
+
+
+# What the mount is doing while the scheduler holds nothing: read every
+# MOUNT_WATCH_S by mount_watch(), served by /api/status as 'mount'.
+MOUNT_WATCH_S = 15
+_mount_seen = {"at": 0.0, "tracking": None, "target": "", "warned": False}
+
+
+def mount_watch():
+    """While nothing of the scheduler's holds the mount, ask the controller
+    whether it is tracking anyway, so the page does not say Idle over a dish
+    that is following the sky - a stop that never arrived, or a target set
+    from the controller's own page, which the scheduler cannot see. Reports;
+    does not stop it: a person may have put it there."""
+    if not SRT_CONTROLLER_URL:
+        return
+    now = time.time()
+    if now - _mount_seen["at"] < MOUNT_WATCH_S:
+        return
+    with process_lock:
+        ours = observation_starting or (current_process is not None and current_process.poll() is None)
+    if ours or hardware_in_use():
+        _mount_seen.update(at=now, tracking=None, target="", warned=False)
+        return
+    _mount_seen["at"] = now
+    tr = srt_get_tracking()
+    if tr is None:
+        _mount_seen.update(tracking=None, target="")
+        return
+    tracking = bool(tr.get("enabled"))
+    _mount_seen.update(tracking=tracking, target=str(tr.get("target_name") or ""))
+    if tracking and not _mount_seen["warned"]:
+        log.warning("The scheduler holds nothing, but the controller is tracking %s%s",
+                    _mount_seen["target"] or "a target",
+                    " (a stow is owed and being retried)" if _stow_owed["since"] is not None
+                    else " - set from the controller's page, or a stop that did not arrive")
+        _mount_seen["warned"] = True
+    elif not tracking:
+        _mount_seen["warned"] = False
+
+
+def mount_status() -> dict:
+    """For /api/status: is the mount tracking with the scheduler idle, and is
+    a stow still owed. `tracking` is None when it is not being watched (the
+    scheduler has the mount) or the controller did not answer."""
+    return {"tracking": _mount_seen["tracking"], "target": _mount_seen["target"],
+            "stow_owed": _stow_owed["since"] is not None, "stow_attempts": _stow_owed["attempts"]}
 
 
 HOME_CONFIRM_S = 2.0        # how long to wait for the controller to log the HOME it sent
@@ -1262,6 +1363,26 @@ def homing_ignored_edges(messages: list) -> Optional[dict]:
     return None
 
 
+def homing_az_zero(messages: list) -> Optional[str]:
+    """Which azimuth zero the homing took, from the Due's own lines:
+    'cut_edge' (the first edge after the switch's current cut - the normal
+    zero), 'fallback' (no edge followed the cut, so the first edge of the
+    positive creep was used), or None when neither line was captured.
+
+    The two are different zeros. The fallback sits about 0.37 deg of sky from
+    the cut-edge one: the Sun-monitor tracks after the fallback homings of
+    2026-11-11 and 11-26 read -0.39 and -0.35 deg in cross-elevation against
+    the days either side, a 6% sawtooth on the Sun. Four of 36 homings to
+    2026-11-26 were fallbacks, and every one was logged as normal."""
+    kind = None
+    for msg in messages:
+        if "Az zero on the first edge after the current cut" in msg:
+            kind = "cut_edge"
+        elif "Az zero on first edge of the creep (fallback" in msg or "Az no edge followed the current cut" in msg:
+            kind = "fallback"
+    return kind
+
+
 def _homing_counters_from_status(status: dict) -> dict:
     """The homing error the controller latched on /status (issue #24), in the
     same shape _homing_counters returns, or None if the controller does not
@@ -1350,8 +1471,41 @@ def save_homing_printout(messages: list, when: Optional[datetime] = None) -> Opt
     return path
 
 
+# A homing that takes the fallback azimuth zero is run again, this many times
+# at most: a minute each, against 0.37 deg of azimuth error for the whole run.
+HOMING_FALLBACK_RETRIES = 2
+
+
 def srt_home_with_report(timeout: int = 300,
                          cancel_event: Optional[threading.Event] = None) -> dict:
+    """The physical homing, repeated while the Due reports the fallback
+    azimuth zero (homing_az_zero), then reported as _srt_home_once does.
+
+    The result's counters carry 'az_zero' and 'homing_attempts'. A homing
+    still on the fallback after the retries is returned, not failed - the
+    observation is worth more than the 0.37 deg - but it is logged as a
+    warning, where it used to be called normal."""
+    result = None
+    for attempt in range(1, HOMING_FALLBACK_RETRIES + 2):
+        result = _srt_home_once(timeout=timeout, cancel_event=cancel_event)
+        counters = result.setdefault("counters", {})
+        counters["homing_attempts"] = attempt
+        if counters.get("az_zero") != "fallback":
+            if attempt > 1:
+                log.info("Homing: the azimuth zero is the cut edge on attempt %d", attempt)
+            return result
+        if attempt <= HOMING_FALLBACK_RETRIES:
+            log.warning("Homing: the Due took the FALLBACK azimuth zero (no edge followed the "
+                        "current cut), about 0.37 deg of sky from the normal one - homing again "
+                        "(attempt %d of %d)", attempt + 1, HOMING_FALLBACK_RETRIES + 1)
+    log.warning("Homing: still on the fallback azimuth zero after %d attempts; carrying on - "
+                "expect the azimuth about 0.37 deg off (a sawtooth on a tracked Sun)",
+                HOMING_FALLBACK_RETRIES + 1)
+    return result
+
+
+def _srt_home_once(timeout: int = 300,
+                   cancel_event: Optional[threading.Event] = None) -> dict:
     """Run the physical homing and report what the counters read at the stops.
 
     The wait is srt_home_and_wait's; on top of it the controller's serial
@@ -1429,6 +1583,7 @@ def srt_home_with_report(timeout: int = 300,
                             "Homing: encoder edges ignored since the last homing, with the motor "
                             "off (spurious - each would have been half a degree of count error): "
                             "az %d, alt %d", ignored["az"], ignored["alt"])
+                counters["az_zero"] = homing_az_zero(messages)
                 return dict(status, counters=counters)
         if not started and time.time() - started_at >= 10:
             raise RuntimeError(
@@ -2803,6 +2958,11 @@ def start_observation(obs: dict, duration_override: int = None) -> bool:
                 homing_drift((obs.get('homing_counters') or {}).get('first', {})).get('alt', '')),
             'homing_drift_az_deg': ('' if (obs.get('homing_counters') or {}).get('from_unknown') else
                 homing_drift((obs.get('homing_counters') or {}).get('first', {})).get('az', '')),
+            # Which azimuth zero the homing took ('cut_edge' or 'fallback', the
+            # latter ~0.37 deg of sky from the normal one - homing_az_zero),
+            # and how many homings it took to get it.
+            'homing_az_zero': (obs.get('homing_counters') or {}).get('az_zero') or '',
+            'homing_attempts': (obs.get('homing_counters') or {}).get('homing_attempts', ''),
             **pulsar_meta,
             # The frequency reference's own account of itself at the start:
             # locked or in holdover, alarms, its 10 MHz and PPS estimates.
@@ -4220,6 +4380,11 @@ def scheduler_thread():
                 controller_watchdog()
             except Exception as exc:                     # noqa: BLE001 - never stop the scheduler for it
                 log.debug("Controller watchdog: %s", exc)
+            try:
+                stow_retry()
+                mount_watch()
+            except Exception as exc:                     # noqa: BLE001 - never stop the scheduler for it
+                log.debug("Stow retry / mount watch: %s", exc)
 
             # A receiver that exits by itself ends the observation, whether or
             # not a schedule slot is still due.
@@ -7556,6 +7721,9 @@ def get_status():
         'background': None if running else _background_activity(),
         'sun_monitor': sun_monitor_status(),
         'pulsar_monitor': pulsar_monitor_status(),
+        # Idle here means the scheduler holds nothing; the mount may still be
+        # tracking (mount_watch), and the page says so.
+        'mount': mount_status(),
     })
 
 

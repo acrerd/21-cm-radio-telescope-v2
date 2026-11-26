@@ -83,6 +83,8 @@ sudo usermod -aG video,dialout,plugdev astro      # camera, serial, USB
 
 Follow `docs/OBSERVATORY_HOST_SETUP.md` in full: the second card, the NetworkManager connection `srt-link` (`ipv4.method shared`, host 192.168.50.1/24), the controller's address pinned by MAC in `/etc/NetworkManager/dnsmasq-shared.d/srt.conf`, the firewall, and the checks. The controller keeps its own settings and its pointing model in its own flash, so nothing on the controller changes when the host is replaced.
 
+**An upgrade of `network-manager` can break this link** (2026-11-26, 06:37 UTC, by `unattended-upgrade`). The restart left the old shared-mode `dnsmasq` (started by the previous NetworkManager, user `nobody`) running and holding 192.168.50.1; the new one failed with "Address already in use" and `srt-link` retried its activation about once a second all day. Signs: `nmcli dev show enp5s0` says "connecting (getting IP configuration)", `ping 192.168.50.120` loses three packets in four, and `scheduler.log` fills with `SRT connection error` (3049 that day; 0–5 is normal). Cure: find the old process with `ps -eo pid,user,lstart,cmd | grep dnsmasq` (the one started long before `systemctl show NetworkManager -p ActiveEnterTimestamp`) and `sudo kill` it; NetworkManager's next retry succeeds. Not yet prevented: holding `network-manager` out of unattended upgrades (`Unattended-Upgrade::Package-Blacklist` in `/etc/apt/apt.conf.d/50unattended-upgrades`) would do it, at the cost of upgrading it by hand.
+
 ---
 
 ## 6. radioconda (the observing Python)
