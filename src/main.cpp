@@ -1666,12 +1666,26 @@ static bool refineZeroPositiveEdge() {
         // there, putting the zero on the same magnet a LOW rest reaches.
         if (!azDone && positionAz != azStart) {
             stopMotorAz();
-            positionAz = azFromCut ? azCutBase : 0;
+            // The fallback (no edge followed the cut): the coast stopped short
+            // of the cut dwell, in the gap before it (reed LOW), so the first
+            // positive edge is the entry of the dwell ABOVE the cut dwell -
+            // the edge the cut-edge zero counts as +1. Zeroing on it left the
+            // counter one pulse low: the next normal approach read -2 at the
+            // switch where it reads -1 after a cut-edge zero (2 of 3; the
+            // third -3), a fallback approach read 0 after a cut-edge zero (4
+            // of 4) and -1 after a fallback one, and the Sun sat 0.35-0.39
+            // deg behind the beam on 2026-11-11 and 11-26 (issue #54). A
+            // fallback from a HIGH rest has never been seen; it keeps 0 and
+            // says so.
+            const int32_t azFallbackBase = azRestHigh ? 0 : 1;
+            positionAz = azFromCut ? azCutBase : azFallbackBase;
             azDone = true;
             String m = String(azFromCut ? "Homing: Az counter set at the cut dwell's entry (reed "
                                         : "Homing: Az zero on first edge of the creep (fallback; reed ")
                      + (azRestHigh ? "HIGH" : "LOW") + " at rest, edge after "
-                     + String(now - startTime) + " ms, levels " + azTrans + ")";
+                     + String(now - startTime) + " ms, levels " + azTrans
+                     + (azFromCut ? "" : (azRestHigh ? "; counter 0, HIGH rest unverified" : "; counter +1"))
+                     + ")";
             Serial.println(m);
             Serial1.println(m);
         }
@@ -1887,8 +1901,13 @@ void performHoming() {
         #endif
     }
 
-    // Now at home position - set position to home coordinates
-    positionAz = (int32_t)round(cfg.homeAz * PULSES_PER_DEGREE);
+    // Now at home position. The azimuth counter is kept as it is: the zeroing
+    // above set it on the cut edge or its fallback, with the coast beyond it
+    // counted, and the drive to the home offset (if any) has counted on from
+    // there in the same coordinates. Assigning homeAz here threw that away
+    // (issue #50) - harmless while the coast was 0 pulses, but it would have
+    // erased the fallback's +1 (issue #54). Altitude zeroes on its first
+    // creep edge and has no such remainder, so it is still assigned.
     positionAlt = (int32_t)round(cfg.homeAlt * PULSES_PER_DEGREE);
     targetAz = positionAz;
     targetAlt = positionAlt;
