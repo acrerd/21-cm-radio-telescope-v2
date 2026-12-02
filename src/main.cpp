@@ -454,6 +454,10 @@ volatile uint32_t encIgnoredAz = 0, encIgnoredAlt = 0;
 // of count.
 volatile uint32_t encUpAz = 0, encDownAz = 0, encUpAlt = 0, encDownAlt = 0;
 volatile uint32_t encRuntAz = 0, encRuntAlt = 0, encDebouncedAz = 0, encDebouncedAlt = 0;
+// The end of each move (MOTION_FINISHING) creeps on until the reed reads
+// steady LOW, for two seconds at most: how many times it ran out its two
+// seconds, and how many main-loop passes it spent creeping, same interval.
+uint32_t finishTimeoutsAz = 0, finishTimeoutsAlt = 0, finishDriveLoopsAz = 0, finishDriveLoopsAlt = 0;
 
 static inline bool encoderGateOpen(bool alt, unsigned long now) {
     if (alt ? motorOnAlt : motorOnAz) return true;
@@ -1801,6 +1805,12 @@ void performHoming() {
                  + " runts " + String(rl) + " debounced " + String(bl);
         printAllLn(e.c_str());
         Serial1.println(e);
+        String f = "Homing: Move endings since the last homing: az creep passes " + String(finishDriveLoopsAz)
+                 + " timeouts " + String(finishTimeoutsAz)
+                 + "; alt creep passes " + String(finishDriveLoopsAlt)
+                 + " timeouts " + String(finishTimeoutsAlt);
+        printAllLn(f.c_str());
+        Serial1.println(f);
     }
     if (!driveToLimits(true, fromKnown ? -HOMING_FIRST_CREEP_FLOOR_PULSES : -HOMING_SLOW_APPROACH_PULSES)) return;
 
@@ -1954,6 +1964,7 @@ void performHoming() {
     encUpAz = encDownAz = encRuntAz = encDebouncedAz = 0;
     encUpAlt = encDownAlt = encRuntAlt = encDebouncedAlt = 0;
     interrupts();
+    finishTimeoutsAz = finishTimeoutsAlt = finishDriveLoopsAz = finishDriveLoopsAlt = 0;
     positionKnown = true;
     printAll("Homing complete. Position: Alt=");
     printAllFloat(cfg.homeAlt, 1);
@@ -2137,6 +2148,11 @@ void updateAxisMotion(
 
             // Safety timeout — never reached steady LOW
             if (sinceStop > 2000) {
+                // Up to two seconds of creep with the reed never reading
+                // steady LOW: a reed that sticks HIGH gives the ISR no edge
+                // to count, so this is travel the counter does not see.
+                // Counted since the last homing and printed at the next (#55).
+                if (pinPwm == PIN_PWM_ALT) finishTimeoutsAlt++; else finishTimeoutsAz++;
                 writeMotorPwm(pinPwm, PWM_STOP);
                 *motionState = MOTION_IDLE;
                 break;
@@ -2157,6 +2173,7 @@ void updateAxisMotion(
             } else {
                 // Not steady LOW — drive slowly until it settles closed
                 writeMotorPwm(pinPwm, PWM_MIN_SPEED);
+                if (pinPwm == PIN_PWM_ALT) finishDriveLoopsAlt++; else finishDriveLoopsAz++;
             }
             break;
         }
