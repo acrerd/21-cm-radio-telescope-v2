@@ -2717,6 +2717,87 @@ class TestPulsarRehome:
             sched.controller_watchdog()
         point.assert_not_called()
 
+
+class TestControllerEventsInTheLog:
+    """The controller's event list holds 24 lines and rolls over in a day;
+    the scheduler copies what it did not itself cause."""
+
+    def setup_method(self):
+        sched._own_commands.clear()
+        sched._controller_events_seen["events"] = None
+
+    teardown_method = setup_method
+
+    def test_only_what_follows_the_last_seen_event_is_new(self):
+        f = sched.new_controller_events
+        assert f(["a", "b"], None) == []                    # a scheduler start: taken as read
+        assert f(["a", "b", "c"], ["a", "b"]) == ["c"]
+        assert f(["b", "c", "d"], ["a", "b"]) == ["c", "d"]  # the list has rolled on
+        assert f(["x", "y"], ["a", "b"]) == ["x", "y"]       # rolled right through
+        assert f(["a", "b"], ["a", "b"]) == []
+        assert f(["a"], []) == ["a"]
+
+    def test_event_times_are_utc_today_or_yesterday(self):
+        now = datetime(2026, 12, 2, 13, 0, 0, tzinfo=timezone.utc).timestamp()
+        t = sched._controller_event_unix("12:59:30 Track Sun", now)
+        assert now - t == 30
+        t = sched._controller_event_unix("23:09:41 Target above alt limit - holding", now)
+        assert 13 * 3600 < now - t < 14 * 3600
+        assert sched._controller_event_unix("garbage", now) is None
+
+    def _run(self, events, own_at=(), observing=False, now=None):
+        now = now or datetime(2026, 12, 2, 13, 0, 0, tzinfo=timezone.utc).timestamp()
+        sched._controller_events_seen["events"] = ["12:00:00 seed"]
+        sched._own_commands.clear()
+        for c in own_at:
+            sched._own_commands.append(now - c)
+        proc = MagicMock(); proc.poll.return_value = None if observing else 0
+        with patch.object(sched, 'current_process', proc), patch.object(sched.log, 'log') as logged:
+            sched.controller_events_watch({"this_boot": {"events": ["12:00:00 seed"] + events}}, now_unix=now)
+        return [(c.args[0], c.args[1] % c.args[2:]) for c in logged.call_args_list]
+
+    def test_someone_elses_command_is_logged(self):
+        out = self._run(["12:58:00 Track Moon"])
+        assert len(out) == 1 and "12:58:00 UTC Track Moon" in out[0][1]
+        assert out[0][0] == sched.logging.INFO
+
+    def test_it_is_a_warning_during_an_observation(self):
+        out = self._run(["12:58:00 Tracking stopped"], observing=True)
+        assert out[0][0] == sched.logging.WARNING
+
+    def test_the_echo_of_our_own_command_is_not_copied(self):
+        assert self._run(["12:58:00 Go to stow"], own_at=(121.0,)) == []     # sent a second before
+        assert len(self._run(["12:58:00 Go to stow"], own_at=(300.0,))) == 1  # ours was minutes earlier
+
+    def test_time_syncs_are_not_copied(self):
+        assert self._run(["12:56:56 NTP resync, offset +78 ms"]) == []
+
+    def test_what_the_controller_did_by_itself_is_copied(self):
+        out = self._run(["12:58:00 Target above alt limit - holding"])
+        assert len(out) == 1
+
+    def test_reads_are_not_counted_as_our_commands(self):
+        with patch.object(sched, '_controller_url_candidates', return_value=[]):
+            sched.srt_api_call("/status"); sched.srt_api_call("/diag")
+            # the page's status poll reads the offset boxes every second: counted
+            # as a command, it made every event look like our own echo (first try)
+            sched.srt_api_call("/offset")
+        assert len(sched._own_commands) == 0
+
+    def test_a_read_endpoint_with_arguments_is_a_command(self):
+        with patch.object(sched, '_controller_url_candidates', return_value=["http://controller"]), \
+             patch('urllib.request.urlopen', side_effect=OSError("no controller in a test")):
+            sched.srt_api_call("/offset", {"alt": 0.1, "az": 0.0})
+            sched.srt_api_call("/go-home")
+        assert len(sched._own_commands) == 2
+
+    def test_nothing_is_copied_at_a_scheduler_start(self):
+        sched._controller_events_seen["events"] = None
+        with patch.object(sched.log, 'log') as logged:
+            sched.controller_events_watch({"this_boot": {"events": ["12:58:00 Track Moon"]}})
+        logged.assert_not_called()
+        assert sched._controller_events_seen["events"] == ["12:58:00 Track Moon"]
+
 # =============================================================================
 # Start/stop responsiveness during slews
 # =============================================================================

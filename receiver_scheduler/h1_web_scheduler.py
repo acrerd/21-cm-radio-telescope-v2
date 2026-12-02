@@ -428,6 +428,81 @@ def _note_controller_retry(n: int = 1) -> None:
         _controller_link["retries"] += n
 
 
+# The controller's own event list in the scheduler's log (2026-12-02).
+# The controller keeps its last 24 events (/diag, this_boot.events) and an
+# hourly time sync fills half of them, so a day later nothing says whether
+# anyone used the controller's page: on 12-01 the altitude counter went wrong
+# during a pulsar run with visitors on site, and the events of that evening
+# had rolled off by the time anyone looked. controller_events_watch() copies
+# each new event once - not the time syncs, and not the echo of a command the
+# scheduler itself sent, which its own log line already records. About a
+# dozen events a day reach the list; on a quiet day none are copied.
+CONTROLLER_READ_ENDPOINTS = frozenset((
+    "/status", "/tracking", "/diag", "/serial/log", "/pointing", "/ephemeris",
+    "/time/status", "/ping", "/network", "/settings", "/offset"))   # with no arguments: /offset?alt= is a command
+CONTROLLER_EVENT_OWN_BEFORE_S = 8.0     # an event this soon after one of our commands is its echo
+CONTROLLER_EVENT_OWN_AFTER_S = 2.0      # ... or this soon before (the two clocks differ by under a second)
+CONTROLLER_EVENT_SKIP = ("NTP resync", "Clock sync recovered", "Browser time sync")
+_own_commands: collections.deque = collections.deque(maxlen=400)
+_controller_events_seen = {"events": None}
+
+
+def _controller_event_unix(event: str, now_unix: float) -> Optional[float]:
+    """The UTC instant of an event line 'HH:MM:SS text': the latest such
+    time of day not after now (the list carries no date)."""
+    try:
+        hh, mm, ss = int(event[0:2]), int(event[3:5]), int(event[6:8])
+    except (ValueError, IndexError):
+        return None
+    day = datetime.fromtimestamp(now_unix, timezone.utc).replace(hour=hh, minute=mm, second=ss, microsecond=0)
+    t = day.timestamp()
+    return t - 86400.0 if t > now_unix + 120.0 else t
+
+
+def new_controller_events(events: list, seen: Optional[list]) -> list:
+    """The events in `events` that come after the last one in `seen`. With
+    nothing seen yet (a scheduler start) none are new: the list is taken as
+    read. If the last seen event is no longer in the list it has rolled
+    right through, and all of it is new."""
+    events = [str(e) for e in (events or [])]
+    if seen is None:
+        return []
+    if not seen:
+        return events
+    last = seen[-1]
+    for i in range(len(events) - 1, -1, -1):
+        if events[i] == last:
+            return events[i + 1:]
+    return events
+
+
+def controller_events_watch(diag: Optional[dict] = None, now_unix: Optional[float] = None):
+    """Copy the controller's new events into the log; called once a minute
+    from controller_watchdog."""
+    now_unix = time.time() if now_unix is None else now_unix
+    if diag is None:
+        diag = srt_api_call("/diag")
+    events = ((diag or {}).get("this_boot") or {}).get("events")
+    if not isinstance(events, list):
+        return
+    fresh = new_controller_events(events, _controller_events_seen["events"])
+    _controller_events_seen["events"] = [str(e) for e in events]
+    with process_lock:
+        observing = current_process is not None and current_process.poll() is None
+    ours = list(_own_commands)
+    for ev in fresh:
+        if any(word in ev for word in CONTROLLER_EVENT_SKIP):
+            continue
+        t = _controller_event_unix(ev, now_unix)
+        if t is not None and any(-CONTROLLER_EVENT_OWN_AFTER_S <= t - c <= CONTROLLER_EVENT_OWN_BEFORE_S for c in ours):
+            continue                                    # the echo of our own command
+        # What is left the scheduler did not ask for: the controller acting on
+        # its own (a hold at the altitude limit, a refused drive target), or
+        # somebody at its page. During an observation that is worth a warning.
+        log.log(logging.WARNING if observing else logging.INFO,
+                "SRT controller event, not the scheduler's: %s UTC%s", ev[:8], ev[8:])
+
+
 def srt_api_call(endpoint: str, params: Optional[dict] = None,
                  json_body: Optional[dict] = None,
                  timeout: int = 3) -> Optional[dict]:
@@ -445,6 +520,8 @@ def srt_api_call(endpoint: str, params: Optional[dict] = None,
     candidates = _controller_url_candidates()
     if not candidates:
         return None
+    if params or json_body is not None or endpoint.split("?")[0] not in CONTROLLER_READ_ENDPOINTS:
+        _own_commands.append(time.time())      # see controller_events_watch
 
     data = None
     headers = {}
@@ -4311,6 +4388,10 @@ def controller_watchdog():
                     for line in decode_controller_backtrace(pn.get("backtrace") or []):
                         log.error("    %s", line)
         _controller_watch["uptime"], _controller_watch["boot"] = up, boot
+    try:
+        controller_events_watch()
+    except Exception as exc:                         # noqa: BLE001 - a log copy must not stop the watchdog
+        log.debug("Controller events: %s", exc)
     age = st.get("loop_age_ms")
     if age is not None:
         if age > CONTROLLER_LOOP_STALL_MS and not _controller_watch["stall_logged"]:
