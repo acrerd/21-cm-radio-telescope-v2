@@ -442,6 +442,18 @@ volatile unsigned long encLastAcceptedAz = 0, encLastAcceptedAlt = 0; // interva
 volatile bool motorOnAz = false, motorOnAlt = false;
 volatile unsigned long motorOffMsAz = 0, motorOffMsAlt = 0;
 volatile uint32_t encIgnoredAz = 0, encIgnoredAlt = 0;
+// What the encoders did with the gate open (motor driven or coasting) between
+// one homing's end and the next one's start - slews and tracking, not the
+// homing's own approach: edges counted up and down, edges dropped as runts
+// (the pin LOW again PULSE_MIN_WIDTH_US after the interrupt) and edges
+// dropped by the debounce window. Printed at the start of every homing.
+// 2026-12-02: the altitude counter ran 7 deg from the mount during a pulsar
+// run (and on 10-26/27), with nothing ignored by the gate and nothing on
+// record of what the reed did while the motor stepped; a step whose edge is
+// dropped drives on to the next magnet, a degree of travel for half a degree
+// of count.
+volatile uint32_t encUpAz = 0, encDownAz = 0, encUpAlt = 0, encDownAlt = 0;
+volatile uint32_t encRuntAz = 0, encRuntAlt = 0, encDebouncedAz = 0, encDebouncedAlt = 0;
 
 static inline bool encoderGateOpen(bool alt, unsigned long now) {
     if (alt ? motorOnAlt : motorOnAz) return true;
@@ -473,7 +485,10 @@ static String encoderStats(bool alt) {
 void pulseAzISR() {
     // Reject runt pulses — confirm the pin is still HIGH after a brief delay
     delayMicroseconds(PULSE_MIN_WIDTH_US);
-    if (digitalRead(PIN_PULSE_AZ) != HIGH) return;
+    if (digitalRead(PIN_PULSE_AZ) != HIGH) {
+        if (encoderGateOpen(false, millis())) encRuntAz++;
+        return;
+    }
 
     unsigned long now = millis();
     if (!encoderGateOpen(false, now)) {   // motor off and the coast over: not the mount
@@ -489,8 +504,10 @@ void pulseAzISR() {
             // Determine direction from DIR pin state
             if (digitalRead(PIN_DIR_AZ) == AZ_DIR(HIGH)) {
                 positionAz++;   // Moving East (increasing)
+                encUpAz++;
             } else {
                 positionAz--;   // Moving West (decreasing)
+                encDownAz++;
             }
         }
         if (encMinAcceptedAz == 0 || interval < encMinAcceptedAz) encMinAcceptedAz = interval;
@@ -498,13 +515,17 @@ void pulseAzISR() {
         lastPulseAz = now;  // Only update on pulses that pass debounce
     } else {
         encRejectedAz++;
+        encDebouncedAz++;
         if (interval > encMaxRejectedAz) encMaxRejectedAz = interval;
     }
 }
 
 void pulseAltISR() {
     delayMicroseconds(PULSE_MIN_WIDTH_US);
-    if (digitalRead(PIN_PULSE_ALT) != HIGH) return;
+    if (digitalRead(PIN_PULSE_ALT) != HIGH) {
+        if (encoderGateOpen(true, millis())) encRuntAlt++;
+        return;
+    }
 
     unsigned long now = millis();
     if (!encoderGateOpen(true, now)) {
@@ -516,14 +537,17 @@ void pulseAltISR() {
         // Determine direction from DIR pin state
         if (digitalRead(PIN_DIR_ALT) == ALT_DIR(HIGH)) {
             positionAlt++;  // Moving Up (increasing)
+            encUpAlt++;
         } else {
             positionAlt--;  // Moving Down (decreasing)
+            encDownAlt++;
         }
         if (encMinAcceptedAlt == 0 || interval < encMinAcceptedAlt) encMinAcceptedAlt = interval;
         encLastAcceptedAlt = interval;
         lastPulseAlt = now;  // Only update on pulses that pass debounce
     } else {
         encRejectedAlt++;
+        encDebouncedAlt++;
         if (interval > encMaxRejectedAlt) encMaxRejectedAlt = interval;
     }
 }
@@ -1766,6 +1790,17 @@ void performHoming() {
                  + String(ia) + ", alt " + String(il);
         printAllLn(m.c_str());
         Serial1.println(m);
+        // And what they did with the motor on, since the last homing ended.
+        noInterrupts();
+        uint32_t ua = encUpAz, da = encDownAz, ra = encRuntAz, ba = encDebouncedAz;
+        uint32_t ul = encUpAlt, dl = encDownAlt, rl = encRuntAlt, bl = encDebouncedAlt;
+        interrupts();
+        String e = "Homing: Encoder since the last homing (motor on): az up " + String(ua) + " down " + String(da)
+                 + " runts " + String(ra) + " debounced " + String(ba)
+                 + "; alt up " + String(ul) + " down " + String(dl)
+                 + " runts " + String(rl) + " debounced " + String(bl);
+        printAllLn(e.c_str());
+        Serial1.println(e);
     }
     if (!driveToLimits(true, fromKnown ? -HOMING_FIRST_CREEP_FLOOR_PULSES : -HOMING_SLOW_APPROACH_PULSES)) return;
 
@@ -1913,6 +1948,12 @@ void performHoming() {
     targetAlt = positionAlt;
 
     printAllLn("");
+    // The motor-on encoder record starts again here, so that it holds what
+    // follows the homing and not the homing's own approach and creep.
+    noInterrupts();
+    encUpAz = encDownAz = encRuntAz = encDebouncedAz = 0;
+    encUpAlt = encDownAlt = encRuntAlt = encDebouncedAlt = 0;
+    interrupts();
     positionKnown = true;
     printAll("Homing complete. Position: Alt=");
     printAllFloat(cfg.homeAlt, 1);

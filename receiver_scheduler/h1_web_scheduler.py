@@ -670,7 +670,19 @@ def assess_homing_report(report, due_status: Optional[str] = None) -> Optional[d
             continue
         error = beyond(f, HOMING_FIRST_NORMAL_DEG[axis])  # counts lost or gained since the previous homing
         landing = beyond(s, HOMING_SECOND_NORMAL_DEG) if s is not None else 0.0   # re-approach against its usual range
-        if abs(f) >= HOMING_FALSE_STALL_DEG or (s is not None and abs(s) >= HOMING_FALSE_STALL_DEG):
+        if (f <= -HOMING_FALSE_STALL_DEG and s is not None and abs(landing) <= HOMING_WARN_DEG):
+            # Met the switch far BELOW the counter's zero, and the re-approach
+            # then read normally: the counter had run that far from the mount
+            # since the previous homing and this homing has put it right. Not
+            # a stall, which stops short of the switch and reads above it.
+            # 2026-12-02: alt -8.0 / -0.5 after a pulsar run that had lost the
+            # pulsar, reported as "alt false stall".
+            problems.append(f"{axis} COUNT DRIFT of {abs(error):.1f} deg since the previous homing "
+                            f"(first approach {f:+.1f}, normal {HOMING_FIRST_NORMAL_DEG[axis][0]:+.1f}.."
+                            f"{HOMING_FIRST_NORMAL_DEG[axis][1]:+.1f}; re-approach {s:+.1f}, normal): the mount "
+                            f"was that far {'above' if axis == 'alt' else 'beyond'} where it reported; "
+                            f"this homing has re-zeroed it, what was observed since the previous one was mispointed")
+        elif abs(f) >= HOMING_FALSE_STALL_DEG or (s is not None and abs(s) >= HOMING_FALSE_STALL_DEG):
             problems.append(f"{axis} false stall (first {f:+.1f}, re-approach "
                             + ("skipped" if s is None else f"{s:+.1f}") + ")")
         elif abs(error) > HOMING_WARN_DEG:
@@ -2810,6 +2822,7 @@ def start_observation(obs: dict, duration_override: int = None) -> bool:
                     log.error("Homing before the observation failed: %s - aborting", e)
                 return False
             obs['homing_counters'] = report.get('counters', {})
+            obs['last_homed_unix'] = time.time()
 
         # Point telescope at target and wait for slew before recording
         if SRT_CONTROLLER_URL:
@@ -4311,6 +4324,8 @@ def controller_watchdog():
         alive = current_process is not None and current_process.poll() is None
     if not (alive and _observation_is_tracked(obs)):
         return
+    if _rehome["running"]:
+        return                      # a mid-run homing: tracking is off on purpose
     tr = srt_api_call("/tracking")
     if tr is None or tr.get("enabled"):
         return
@@ -4318,6 +4333,83 @@ def controller_watchdog():
               "re-pointing it", obs.get('name', '?'))
     if not srt_point_telescope(obs):
         log.error("Re-pointing '%s' failed", obs.get('name', '?'))
+
+
+# A long pulsar run is homed again every PULSAR_REHOME_HOURS. On 2026-12-01
+# the altitude counter ran 7 deg from the mount during an 18 h run homed once
+# at its start (the pulsar was gone after about three hours; the same on
+# 2026-10-26/27), and nothing said so until the next day's homing. A homing
+# from the track costs about a minute and a half of an 18 h fold, and its
+# first-approach counters are a measurement of the drift every few hours,
+# which is also the only way to learn WHEN the counts go.
+PULSAR_REHOME_HOURS = 3.0
+PULSAR_REHOME_MIN_LEFT_S = 20 * 60      # not when the run is nearly over
+_rehome = {"running": False}
+
+
+def pulsar_rehome_due(obs: Optional[dict], alive: bool, end_time: Optional[datetime],
+                      now_unix: Optional[float] = None) -> bool:
+    """Is it time to home a running pulsar observation again?"""
+    if not (alive and obs and obs.get('coord_system') == 'pulsar' and obs.get('home_first')):
+        return False
+    if _rehome["running"] or not obs.get('last_homed_unix'):
+        return False
+    now_unix = time.time() if now_unix is None else now_unix
+    if now_unix - float(obs['last_homed_unix']) < PULSAR_REHOME_HOURS * 3600.0:
+        return False
+    if end_time is not None and (end_time - datetime.now()).total_seconds() < PULSAR_REHOME_MIN_LEFT_S:
+        return False
+    return True
+
+
+def _pulsar_rehome(obs: dict):
+    """Home, report the counters, and put the mount back on the pulsar. The
+    receiver goes on recording throughout: ninety seconds off the source is
+    noise in the fold, and stopping it would cost a receiver start and its
+    settling. Runs in its own thread, so the scheduler's loop is not held."""
+    try:
+        log.info("Pulsar run: homing again after %.1f h on the track",
+                 (time.time() - float(obs.get('last_homed_unix') or time.time())) / 3600.0)
+        report = srt_home_with_report()
+        counters = report.get('counters', {})
+        first = counters.get('first', {})
+        drift = {k: v for k, v in homing_drift(first).items() if v}
+        log.log(logging.WARNING if drift else logging.INFO,
+                "Pulsar run: mid-run homing %s", describe_homing_first(first))
+        try:
+            with open(str(obs.get('output_file', '')) + ".rehome.jsonl", "a") as fh:
+                fh.write(json.dumps({"utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                                     "counters": counters, "drift_deg": homing_drift(first)}) + "\n")
+        except OSError as exc:
+            log.debug("Mid-run homing record not written: %s", exc)
+        with process_lock:
+            still = (current_observation is obs and current_process is not None
+                     and current_process.poll() is None)
+        if not still:
+            log.info("Pulsar run ended during its homing; not re-pointing")
+            return
+        if not srt_point_telescope(obs):
+            log.error("Pulsar run: re-pointing after the mid-run homing failed")
+            return
+        srt_wait_for_slew()
+        log.info("Pulsar run: back on the pulsar after the mid-run homing")
+    except RuntimeError as exc:
+        log.error("Pulsar run: mid-run homing failed: %s", exc)
+    finally:
+        obs['last_homed_unix'] = time.time()
+        _rehome["running"] = False
+
+
+def pulsar_rehome_tick():
+    """From the scheduler's loop: start a mid-run homing when one is due."""
+    with process_lock:
+        obs = current_observation
+        alive = current_process is not None and current_process.poll() is None
+        end_time = observation_end_time
+    if not pulsar_rehome_due(obs, alive, end_time):
+        return
+    _rehome["running"] = True
+    threading.Thread(target=_pulsar_rehome, args=(obs,), daemon=True).start()
 
 
 def scheduler_thread():
@@ -4383,6 +4475,7 @@ def scheduler_thread():
             try:
                 stow_retry()
                 mount_watch()
+                pulsar_rehome_tick()
             except Exception as exc:                     # noqa: BLE001 - never stop the scheduler for it
                 log.debug("Stow retry / mount watch: %s", exc)
 

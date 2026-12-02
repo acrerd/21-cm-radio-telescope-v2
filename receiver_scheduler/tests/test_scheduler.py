@@ -2610,6 +2610,113 @@ class TestStowRetryAndMountWatch:
         data = client.get('/api/status').get_json()
         assert set(data["mount"]) >= {"tracking", "target", "stow_owed"}
 
+
+class TestCountDriftIsNotAFalseStall:
+    """2026-12-02: the altitude met its switch at -8.0 after a pulsar run that
+    had lost the pulsar, the re-approach read -0.5, and the banner said
+    "alt false stall"."""
+
+    def _report(self, alt_first, alt_second, az_first=-0.5, az_second=-0.5):
+        return {"alt_error_first_deg": alt_first, "az_error_first_deg": az_first,
+                "alt_error_second_deg": alt_second, "az_error_second_deg": az_second,
+                "reapproach_skipped": False, "utc": 1796215800}
+
+    def test_far_below_the_zero_with_a_normal_reapproach_is_count_drift(self):
+        r = sched.assess_homing_report(self._report(-8.0, -0.5), "Ready")
+        assert r["level"] == "warn"
+        assert "alt COUNT DRIFT of 6.0 deg" in r["summary"]
+        assert "false stall" not in r["summary"]
+        assert "above where it reported" in r["summary"]
+
+    def test_a_stall_above_the_switch_is_still_a_false_stall(self):
+        r = sched.assess_homing_report(self._report(49.0, -50.5), "Ready")
+        assert "alt false stall (first +49.0, re-approach -50.5)" in r["summary"]
+
+    def test_far_below_with_a_bad_reapproach_is_not_called_re_zeroed(self):
+        r = sched.assess_homing_report(self._report(-8.0, -6.0), "Ready")
+        assert "false stall" in r["summary"] and "COUNT DRIFT" not in r["summary"]
+
+    def test_a_normal_homing_is_still_normal(self):
+        r = sched.assess_homing_report(self._report(-1.0, -0.5), "Ready")
+        assert r["level"] == "ok"
+
+
+class TestPulsarRehome:
+    """A long pulsar run is homed again every PULSAR_REHOME_HOURS."""
+
+    def setup_method(self):
+        sched._rehome["running"] = False
+
+    teardown_method = setup_method
+
+    def _obs(self, hours_ago, **kw):
+        return dict({"name": "Pulsar monitor", "coord_system": "pulsar", "home_first": True,
+                     "last_homed_unix": time.time() - hours_ago * 3600, "output_file": "/tmp/none.h5"}, **kw)
+
+    def test_due_after_the_interval_and_not_before(self):
+        far = datetime.now() + timedelta(hours=5)
+        assert sched.pulsar_rehome_due(self._obs(sched.PULSAR_REHOME_HOURS + 0.1), True, far) is True
+        assert sched.pulsar_rehome_due(self._obs(sched.PULSAR_REHOME_HOURS - 0.1), True, far) is False
+
+    def test_only_a_running_homed_pulsar_run(self):
+        far = datetime.now() + timedelta(hours=5)
+        assert sched.pulsar_rehome_due(self._obs(9), False, far) is False
+        assert sched.pulsar_rehome_due(self._obs(9, coord_system="object"), True, far) is False
+        assert sched.pulsar_rehome_due(self._obs(9, home_first=False), True, far) is False
+        assert sched.pulsar_rehome_due(None, True, far) is False
+
+    def test_not_near_the_end_and_not_twice_at_once(self):
+        soon = datetime.now() + timedelta(seconds=sched.PULSAR_REHOME_MIN_LEFT_S - 60)
+        assert sched.pulsar_rehome_due(self._obs(9), True, soon) is False
+        sched._rehome["running"] = True
+        assert sched.pulsar_rehome_due(self._obs(9), True, datetime.now() + timedelta(hours=5)) is False
+
+    def test_it_homes_reports_and_goes_back_to_the_pulsar(self, tmp_path):
+        obs = self._obs(4, output_file=str(tmp_path / "run.h5"))
+        proc = MagicMock(); proc.poll.return_value = None
+        report = {"counters": {"first": {"alt": -8.0, "az": -0.5}, "second": {}, "az_zero": "cut_edge"}}
+        order = []
+        sched._rehome["running"] = True
+        with patch.object(sched, 'current_observation', obs), patch.object(sched, 'current_process', proc), \
+             patch.object(sched, 'srt_home_with_report', side_effect=lambda **kw: (order.append('home'), report)[1]), \
+             patch.object(sched, 'srt_point_telescope', side_effect=lambda o: (order.append('point'), True)[1]), \
+             patch.object(sched, 'srt_wait_for_slew', return_value=True):
+            sched._pulsar_rehome(obs)
+        assert order == ['home', 'point']
+        assert sched._rehome["running"] is False
+        assert time.time() - obs["last_homed_unix"] < 5
+        rec = json.loads(open(str(tmp_path / "run.h5") + ".rehome.jsonl").read().splitlines()[0])
+        assert rec["drift_deg"]["alt"] == -6.0
+
+    def test_a_run_that_ended_during_the_homing_is_not_re_pointed(self, tmp_path):
+        obs = self._obs(4, output_file=str(tmp_path / "run.h5"))
+        with patch.object(sched, 'current_observation', None), patch.object(sched, 'current_process', None), \
+             patch.object(sched, 'srt_home_with_report', return_value={"counters": {"first": {"alt": -1.0, "az": -0.5}}}), \
+             patch.object(sched, 'srt_point_telescope') as point:
+            sched._pulsar_rehome(obs)
+        point.assert_not_called()
+
+    def test_a_failed_homing_is_logged_and_does_not_loop(self, tmp_path):
+        obs = self._obs(4, output_file=str(tmp_path / "run.h5"))
+        sched._rehome["running"] = True
+        with patch.object(sched, 'srt_home_with_report', side_effect=RuntimeError("Telescope homing failed: Alt stall")), \
+             patch.object(sched, 'srt_point_telescope') as point:
+            sched._pulsar_rehome(obs)
+        point.assert_not_called()
+        assert sched._rehome["running"] is False and time.time() - obs["last_homed_unix"] < 5
+
+    def test_the_watchdog_does_not_re_point_during_a_mid_run_homing(self):
+        obs = self._obs(1)
+        proc = MagicMock(); proc.poll.return_value = None
+        sched._rehome["running"] = True
+        sched._controller_watch["last"] = 0.0
+        with patch.object(sched, 'SRT_CONTROLLER_URL', 'http://controller'), \
+             patch.object(sched, 'current_observation', obs), patch.object(sched, 'current_process', proc), \
+             patch.object(sched, 'srt_api_call', return_value={"uptime_s": 10, "boot": 1, "loop_age_ms": 5, "enabled": False}), \
+             patch.object(sched, 'srt_point_telescope') as point:
+            sched.controller_watchdog()
+        point.assert_not_called()
+
 # =============================================================================
 # Start/stop responsiveness during slews
 # =============================================================================
