@@ -1,0 +1,23 @@
+{
+ "name": "session_2026-12-04T1419",
+ "recording": "session_2026-12-04T1419",
+ "session": "2026-12-04T1419",
+ "pieces": 1,
+ "t_unix": 1796426160.0093238,
+ "mjd": "61378.9694445523592",
+ "err_us": 138.74967731627024,
+ "freq_mhz": 1411.93,
+ "band_centre_mhz": 1412.9999999999982,
+ "snr": 38.2789640919382,
+ "tau": -0.015387798489670423,
+ "sigma_tau": 0.00019418304363343555,
+ "chi2_red": 1.0,
+ "tobs_s": 64259.53699994087,
+ "bw_mhz": 32.0,
+ "pps": 1,
+ "time_source": "pps",
+ "time_marks_exact": 1,
+ "template": "epn_hx97b_1410",
+ "toa_bins": 1024,
+ "phase_offset": 0.3105
+}

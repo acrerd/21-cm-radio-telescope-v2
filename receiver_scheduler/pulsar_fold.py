@@ -786,6 +786,40 @@ def mean_flux_mjy(profile, period_s, t_sys_k, k_per_jy):
     return float(p[on].sum() / nb * scale), float(sig * math.sqrt(on.sum()) / nb * scale)
 
 
+OBSERVATORY_TZ = "Europe/London"
+
+
+def local_time_ticks(t0_unix, span_min, max_ticks=10):
+    """Ticks for an axis in minutes from `t0_unix`, placed on whole hours of
+    the observatory's local time: (positions in minutes, 'HH:MM' labels,
+    zone name - 'GMT', 'BST', or 'GMT/BST' for a run across a clock
+    change). Every 1, 2, 3, 4 or 6 h, whichever keeps the count in hand."""
+    from datetime import datetime, timedelta, timezone
+    from zoneinfo import ZoneInfo
+    tz = ZoneInfo(OBSERVATORY_TZ)
+    t0 = datetime.fromtimestamp(float(t0_unix), tz=timezone.utc)
+    t1 = t0 + timedelta(minutes=float(span_min))
+    hours = span_min / 60.0
+    step = next((h for h in (1, 2, 3, 4, 6) if hours / h <= max_ticks), 12)
+    # whole local hours, stepped in real (UTC) time so a clock change neither
+    # doubles nor drops a tick
+    t = t0.astimezone(tz).replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+    t = t.astimezone(timezone.utc)
+    pos, labels = [], []
+    while t <= t1:
+        loc = t.astimezone(tz)
+        if loc.hour % step == 0:
+            pos.append((t - t0).total_seconds() / 60.0)
+            labels.append(loc.strftime("%H:%M"))
+        t += timedelta(hours=1)
+    names = []
+    for x in (t0, t1):
+        n = x.astimezone(tz).tzname()
+        if n not in names:
+            names.append(n)
+    return pos, labels, "/".join(names)
+
+
 def _utc_span(t0, t1):
     """'2026-10-15 17:36 - 2026-10-16 11:10 UTC', or with the date once when
     both ends fall on the same UTC day."""
@@ -944,7 +978,13 @@ def plot_recording(path, out_path, pulsar=None, pdf_path=None):
         a.set_xlim(0.0, 2.0)
     a1.set_xticks(np.arange(0.0, 2.01, 0.25))
     a1.set_xlabel("pulse phase (absolute; two periods, the pulse at 0.5 and 1.5)")
-    a1.set_ylabel("time from start (min)")
+    if raw.size:
+        pos, labels, zone = local_time_ticks(toa["t_first"], top)
+        a1.set_yticks(pos)
+        a1.set_yticklabels(labels)
+        a1.set_ylabel("local time (%s)" % zone)
+    else:
+        a1.set_ylabel("time from start (min)")
     a1.set_title("%.0f-s sub-integrations, %s" % (r["subint_s"], _utc_span(toa["t_first"], toa["t_last"])),
                  fontsize=10)
 

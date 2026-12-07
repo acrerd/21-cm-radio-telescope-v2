@@ -1,10 +1,10 @@
 {
-  "phase_alt_deg": -0.15476190476190477,
-  "phase_az_deg": 0.059523809523809534,
+  "phase_alt_deg": -0.17857142857142858,
+  "phase_az_deg": -0.035714285714285726,
   "k_alt_over_beam": 0.0,
-  "k_az_over_beam": 1.8681352098847421,
+  "k_az_over_beam": 1.9435891965261745,
   "beam_fwhm_deg": 4.2920894622065315,
-  "records": 357,
-  "fitted_utc": "2026-11-05T13:00:33Z",
+  "records": 396,
+  "fitted_utc": "2026-12-02T13:47:04Z",
   "source_file": ""
 }

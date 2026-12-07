@@ -403,3 +403,19 @@ def test_a_recording_still_being_written_is_recognised(tmp_path):
     finally:
         writer.communicate("", timeout=30)
     assert PF.being_written(path) is False
+
+
+def test_the_sub_integration_axis_is_in_local_time():
+    """Ticks on whole local hours: GMT in December, BST in summer, and a run
+    across the October clock change ticks every real hour once."""
+    from datetime import datetime, timezone
+    t0 = datetime(2026, 12, 6, 14, 12, 18, tzinfo=timezone.utc).timestamp()
+    pos, labels, zone = PF.local_time_ticks(t0, 1071.0)
+    assert zone == "GMT" and labels[0] == "16:00" and labels[-1] == "08:00"
+    assert pos[0] == pytest.approx(107.7, abs=0.1)                 # 16:00 is 107.7 min after 14:12:18
+    pos, labels, zone = PF.local_time_ticks(
+        datetime(2026, 7, 1, 18, 0, tzinfo=timezone.utc).timestamp(), 240.0)
+    assert zone == "BST" and labels == ["20:00", "21:00", "22:00", "23:00"]   # local is UTC+1
+    pos, labels, zone = PF.local_time_ticks(
+        datetime(2026, 10, 24, 20, 0, tzinfo=timezone.utc).timestamp(), 12 * 60.0, max_ticks=20)
+    assert zone == "BST/GMT" and labels.count("01:00") == 2 and len(pos) == 12
