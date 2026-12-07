@@ -201,20 +201,107 @@ def fit_shift(profile, tmpl):
 
 
 # ---------------------------------------------------------------------------
+# scintillation weights
+
+
+SCINT_HALF_PIECES = 10     # neighbours each side whose amplitude sets a piece's weight (60 s pieces: +-10 min)
+SCINT_MIN_SNR = 5.0        # below this run S/N there is nothing to estimate weights from: equal weights
+
+
+def _neighbour_means(x, ok, half):
+    """For each piece, the mean of x over the usable pieces within +-half,
+    the piece itself left out, and how many there were."""
+    n = len(x)
+    xs = np.concatenate([[0.0], np.cumsum(np.where(ok, x, 0.0))])
+    ns = np.concatenate([[0.0], np.cumsum(ok.astype(float))])
+    i = np.arange(n)
+    lo, hi = np.maximum(0, i - half), np.minimum(n, i + half + 1)
+    tot = xs[hi] - xs[lo] - np.where(ok, x, 0.0)
+    cnt = ns[hi] - ns[lo] - ok
+    return np.where(cnt > 0, tot / np.maximum(cnt, 1), 0.0), cnt
+
+
+def scintillation_weights(S, C, tmpl, half=SCINT_HALF_PIECES, min_snr=SCINT_MIN_SNR):
+    """A factor per 60 s piece that turns the fold's noise weights into the
+    optimal ones, signal over noise variance, while B0329+54 scintillates
+    (2026-12-07). Applied as sum f_i S_i / sum f_i C_i; f is 1 on average.
+
+    A piece's pulse amplitude is estimated from its NEIGHBOURS within +-half
+    pieces, never from itself: weighting a piece by its own measured
+    amplitude also weights up its noise where it happens to look like the
+    pulse, and inflates the S/N: on 2026-12-06, against 600 scrambled-noise
+    copies, own amplitude 1.76x the noise-weighted fold, past the 1.39x the
+    scintillation allows at most; neighbours 1.30x. The neighbours' mean is then pulled toward the
+    run's mean amplitude by k = v / (v + e^2), v the spread of the smoothed
+    amplitude beyond its own noise and e^2 that noise, so the weights stay
+    near equal where the neighbours measure little and follow the
+    scintillation where they measure it well. Clipped at zero.
+
+    Measured on twelve nights to 2026-12-06 with the noise from 200 copies
+    of each run with every piece's residual rotated to a random phase: S/N
+    1.01-1.48 times the noise-weighted fold (each ratio +-10%), median about
+    1.2; +-20 pieces
+    a little worse, +-1-2 noisier. On a run with no detection the weights
+    are noise (12-01, S/N 2.6: 0.29x), so below `min_snr` they are all 1.
+
+    Returns (f, info), info['applied'] False with a 'reason' when f is 1."""
+    S = np.asarray(S, float); C = np.asarray(C, float)
+    n, nb = S.shape
+    ones = np.ones(n)
+    ok = C.sum(axis=1) > 0
+    if ok.sum() < 3:
+        return ones, {"applied": False, "reason": "fewer than 3 pieces"}
+    tot = S.sum(axis=0) / np.maximum(C.sum(axis=0), 1e-300)
+    fit = fit_shift(tot, tmpl)
+    if not fit["snr"] >= min_snr:
+        return ones, {"applied": False, "reason": "run S/N %.1f below %.0f" % (fit["snr"], min_snr)}
+    ts = _rotated(np.asarray(tmpl, float), fit["tau"])
+    ts = ts - ts.mean()
+    tt = float(np.dot(ts, ts))
+    ph = (np.arange(nb) + 0.5) / nb
+    off = np.abs((ph - 0.5 - fit["tau"] + 0.5) % 1.0 - 0.5) > 0.1
+    P = np.where(C > 0, S / np.maximum(C, 1e-300), 0.0)
+    P = P - np.median(P[:, off], axis=1)[:, None]
+    sig = 1.4826 * np.median(np.abs(P[:, off]), axis=1)
+    ok &= sig > 0
+    amp = P @ ts / tt
+    var_amp = np.where(ok, sig ** 2 / tt, 0.0)
+    est, cnt = _neighbour_means(amp, ok, half)
+    e2 = np.where(cnt > 0, _neighbour_means(var_amp, ok, half)[0] / np.maximum(cnt, 1), np.inf)
+    w = np.where(ok, 1.0 / np.where(sig > 0, sig, 1.0) ** 2, 0.0)
+    m = float(np.sum(w * amp) / np.sum(w))
+    if not m > 0:
+        return ones, {"applied": False, "reason": "mean amplitude not positive"}
+    use = ok & np.isfinite(e2)
+    v = max(float(np.var(est[use]) - np.mean(e2[use])), 0.0) if use.sum() > 1 else 0.0
+    k = np.where(np.isfinite(e2), v / (v + e2), 0.0)
+    f = np.where(ok, np.clip(m + k * (est - m), 0.0, None) / m, 0.0)
+    return f, {"applied": True, "half_pieces": int(half), "shrink_median": float(np.median(k[ok])),
+               "f_min": float(f[ok].min()), "f_max": float(f[ok].max())}
+
+
+def weighted_sums(S, C, f):
+    """The fold's sums with each piece scaled by its scintillation factor."""
+    f = np.asarray(f, float)[:, None]
+    return (f * S).sum(axis=0), (f * C).sum(axis=0)
+
+
+# ---------------------------------------------------------------------------
 # from a recording to TOAs
 
 
-def span_profile(toa, t_a=None, t_b=None):
+def span_profile(toa, t_a=None, t_b=None, weights=None):
     """The weighted fine profile of the 60 s pieces whose start lies in
-    [t_a, t_b), and the time span they cover."""
+    [t_a, t_b), and the time span they cover; `weights` are the run's
+    scintillation factors (scintillation_weights), one per piece."""
     t0 = toa["sub_t0"]
     sel = np.ones(len(t0), bool)
     if t_a is not None:
         sel &= t0 >= t_a
     if t_b is not None:
         sel &= t0 < t_b
-    S = toa["S"][sel].sum(axis=0)
-    C = toa["C"][sel].sum(axis=0)
+    f = np.ones(len(t0)) if weights is None else np.asarray(weights, float)
+    S, C = weighted_sums(toa["S"][sel], toa["C"][sel], f[sel])
     prof = np.where(C > 0, S / np.maximum(C, 1e-300), 0.0)
     if not sel.any():
         return prof, None, None
@@ -258,18 +345,22 @@ def toas_for_recording(path, segments=1, tmpl=None, pulsar=None, analysis=None):
     if segments and segments > 1:
         edges = np.linspace(toa["t_first"], toa["t_last"], segments + 1)
         spans += [(edges[i], edges[i + 1], "%s_s%d" % (base, i)) for i in range(segments)]
+    # one set of weights for the run; a segment takes its own pieces' share
+    f, winfo = scintillation_weights(toa["S"], toa["C"], tm)
     out = []
     for t_a, t_b, name in spans:
-        prof, lo, hi = span_profile(toa, t_a, t_b)
+        prof, lo, hi = span_profile(toa, t_a, t_b, weights=f)
         if lo is None:
             continue
         fit = fit_shift(prof, tm)
+        snr_equal = fit_shift(span_profile(toa, t_a, t_b)[0], tm)["snr"] if winfo["applied"] else fit["snr"]
         t_toa = arrival_time(toa, fit["tau"], 0.5 * (lo + hi))
         out.append({
             "name": name, "recording": base, "t_unix": t_toa, "mjd": mjd_string(t_toa),
             "err_us": fit["sigma_tau"] * toa["p_mean"] * 1e6,
             "freq_mhz": toa_freq_mhz(toa["freq_hz"], toa["bw_hz"]), "band_centre_mhz": toa["freq_hz"] / 1e6,
             "snr": fit["snr"], "tau": fit["tau"], "sigma_tau": fit["sigma_tau"], "chi2_red": fit["chi2_red"],
+            "snr_equal": snr_equal, "scint_weighted": int(winfo["applied"]),
             "tobs_s": hi - lo, "bw_mhz": (toa["bw_hz"] or 0.0) / 1e6, "pps": pps,
             "time_source": str(attrs.get("time_source", "host")),
             "time_marks_exact": int(attrs.get("time_marks_exact", 0)),
@@ -295,14 +386,15 @@ def session_toa(session, tmpl=None):
         if _stored_session(d) != session or int(d["nbins"]) != TOA_BINS \
                 or float(d["row_centre"]) != PF.ROW_CENTRE:
             continue
-        s_, c_ = d["S"], d["C"]
+        weighted = "Sw" in d.files
+        s_, c_ = (d["Sw"], d["Cw"]) if weighted else (d["S"], d["C"])
         shift = PF.B0329["phase_offset"] - float(d["phase_offset"])
         if shift:
             s_, c_ = _rotated(s_, shift), _rotated(c_, shift)
         S = s_ if S is None else S + s_
         C = c_ if C is None else C + c_
         pps = int(d["pps"]) if "pps" in d.files else int(str(d["time_source"]) == "pps")
-        pieces.append({"t0": float(d["t_first_unix"]), "t1": float(d["t_last_unix"]),
+        pieces.append({"t0": float(d["t_first_unix"]), "t1": float(d["t_last_unix"]), "weighted": weighted,
                        "freq_hz": float(d["freq_hz"]), "bw_hz": float(d["bw_hz"]),
                        "dt_s": float(d["dt_s"]), "pps": pps,
                        "exact": int(d["time_marks_exact"]) if "time_marks_exact" in d.files else 0})
@@ -327,6 +419,7 @@ def session_toa(session, tmpl=None):
         "snr": fit["snr"], "tau": fit["tau"], "sigma_tau": fit["sigma_tau"], "chi2_red": fit["chi2_red"],
         "tobs_s": float(dur.sum()), "bw_mhz": first["bw_hz"] / 1e6,
         "pps": int(all(p["pps"] for p in pieces)),
+        "scint_weighted": int(all(p["weighted"] for p in pieces)),
         "time_source": "pps" if all(p["pps"] for p in pieces) else "host",
         "time_marks_exact": int(all(p["exact"] for p in pieces)),
         "template": TEMPLATE_NAME, "toa_bins": TOA_BINS, "phase_offset": PF.B0329["phase_offset"],
@@ -360,9 +453,9 @@ def timing_toas(path, analysis, segments=4):
 def tim_line(t):
     """One tempo2-format TOA line. The flags say what a fit needs to select
     or weight by: -pps 0 is a host-clock TOA (few ms of clock error)."""
-    return ("%s %.6f %s %.3f %s -pps %d -snr %.1f -tobs %.0f -bw %.1f -be b200 -fe sawbird -tmpl %s"
+    return ("%s %.6f %s %.3f %s -pps %d -snr %.1f -tobs %.0f -bw %.1f -be b200 -fe sawbird -tmpl %s -sw %d"
             % (t["name"], t["freq_mhz"], t["mjd"], t["err_us"], SITE_CODE, t["pps"], t["snr"],
-               t["tobs_s"], t["bw_mhz"], t["template"]))
+               t["tobs_s"], t["bw_mhz"], t["template"], int(t.get("scint_weighted", 0))))
 
 
 def segment_file(tim_file=TIM_FILE):
@@ -469,7 +562,14 @@ def cache_profile(path, toa, attrs=None):
     # one in force when the profile is stored (right for every earlier run,
     # all made under the 09-25 calibration). NaN when there is none.
     cal = a if "cal_t_sys_k" in a else PF.calibration_in_force()
-    np.savez(out, S=toa["S"].sum(axis=0), C=toa["C"].sum(axis=0), hours=(toa["t_last"] - toa["t_first"]) / 3600.0,
+    # Sw, Cw: the same sums with the scintillation weights, for the TOA and
+    # the stack's S/N; S, C stay noise-weighted, for the flux density, which
+    # a brightness weighting would bias high.
+    tm = template(TOA_BINS, toa["dt_s"], toa["bw_hz"] or 8e6, toa["freq_hz"])
+    f, winfo = scintillation_weights(toa["S"], toa["C"], tm)
+    Sw, Cw = weighted_sums(toa["S"], toa["C"], f)
+    np.savez(out, S=toa["S"].sum(axis=0), C=toa["C"].sum(axis=0), Sw=Sw, Cw=Cw,
+             scint_weighted=int(winfo["applied"]), hours=(toa["t_last"] - toa["t_first"]) / 3600.0,
              phase_offset=PF.B0329["phase_offset"], row_centre=PF.ROW_CENTRE, nbins=TOA_BINS,
              recording=os.path.basename(path), t_first_unix=toa["t_first"], t_last_unix=toa["t_last"],
              freq_hz=toa["freq_hz"], bw_hz=toa["bw_hz"] or 0.0, dt_s=toa["dt_s"],
@@ -633,6 +733,7 @@ def accumulated_profile(fold_missing=True, calibrated=False, timing=None):
         [(tm_, np.where(c_ > 0, s_ / np.maximum(c_, 1e-300), 0.0), _tm(d), float(d["hours"]))
          for _, d, s_, c_, tm_ in nights])
     S = np.zeros(TOA_BINS); C = np.zeros(TOA_BINS); hours = 0.0; used = []
+    SW = np.zeros(TOA_BINS); CW = np.zeros(TOA_BINS)
     SK = np.zeros(TOA_BINS); SJ = np.zeros(TOA_BINS); TC = 0.0; CT = 0.0; all_cal = True
     now = PF.calibration_in_force() if calibrated else {}
     for store, d, s_, c_, tmid in nights:
@@ -641,8 +742,14 @@ def accumulated_profile(fold_missing=True, calibrated=False, timing=None):
             back = align(_toa_name(d, store), tmid / 86400.0 + 40587.0)
         elif drift is not None and tmid is not None:
             back = -drift[0] * (tmid - drift[1]) / 86400.0
+        sw_, cw_ = (d["Sw"], d["Cw"]) if "Sw" in d.files else (d["S"], d["C"])
+        shift = PF.B0329["phase_offset"] - float(d["phase_offset"])
+        if shift:
+            sw_, cw_ = _rotated(sw_, shift), _rotated(cw_, shift)
         if back:
             s_, c_ = _rotated(s_, back), _rotated(c_, back)
+            sw_, cw_ = _rotated(sw_, back), _rotated(cw_, back)
+        SW += sw_; CW += cw_
         S += s_; C += c_; hours += float(d["hours"]); used.append(os.path.basename(store)[:-4])
         if calibrated:
             # this run's own calibration, else the one in force now
@@ -656,6 +763,7 @@ def accumulated_profile(fold_missing=True, calibrated=False, timing=None):
             else:
                 all_cal = False
     prof = np.where(C > 0, S / np.maximum(C, 1e-300), 0.0)
+    prof_w = np.where(CW > 0, SW / np.maximum(CW, 1e-300), 0.0)
     if not calibrated:
         return prof, hours, used
     # Weighted sums of each run converted first, with the same weights: the
@@ -664,7 +772,8 @@ def accumulated_profile(fold_missing=True, calibrated=False, timing=None):
     aligned = ({"method": "timing", "P": align.P, "Pdot": align.Pdot, "n_resid": align.n_resid} if align
                else {"method": "drift", "slope": drift[0], "t_ref": drift[1], "n": drift[2]} if drift
                else None)
-    return {"profile": prof, "hours": hours, "used": used, "drift": drift, "aligned": aligned,
+    return {"profile": prof, "profile_weighted": prof_w, "hours": hours, "used": used,
+            "drift": drift, "aligned": aligned,
             "kelvin": np.where(C > 0, SK / np.maximum(C, 1e-300), 0.0) if ok else None,
             "jansky": np.where(C > 0, SJ / np.maximum(C, 1e-300), 0.0) if ok else None,
             "t_sys_mean_k": TC / CT if ok else None}

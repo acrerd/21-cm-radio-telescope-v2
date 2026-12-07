@@ -198,8 +198,8 @@ C a within-run check, never to be fitted together with that file.
 20261205_141615_pulsar.h5_p 1411.930000 61379.9665210475248 320.470 ar -pps 1 -snr 16.6 -tobs 64256 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
 20261205_141615_pulsar.h5_s2 1411.930000 61380.0599477084285 733.578 ar -pps 1 -snr 7.2 -tobs 16080 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
 20261205_141615_pulsar.h5_s3 1411.930000 61380.2456846257134 604.134 ar -pps 1 -snr 8.8 -tobs 16016 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-20261206_141214_pulsar.h5_s0 1411.930000 61380.6849315125909 305.518 ar -pps 1 -snr 17.4 -tobs 16080 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-20261206_141214_pulsar.h5_s1 1411.930000 61380.8710406008501 606.995 ar -pps 1 -snr 8.8 -tobs 16080 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-20261206_141214_pulsar.h5_p 1411.930000 61380.9637561218413 166.433 ar -pps 1 -snr 31.9 -tobs 64261 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-20261206_141214_pulsar.h5_s2 1411.930000 61381.0571580943907 210.340 ar -pps 1 -snr 25.3 -tobs 16080 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-20261206_141214_pulsar.h5_s3 1411.930000 61381.2429283777569 434.185 ar -pps 1 -snr 12.2 -tobs 16021 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
+20261206_141214_pulsar.h5_s0 1411.930000 61380.6849315109904 243.989 ar -pps 1 -snr 21.8 -tobs 16080 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+20261206_141214_pulsar.h5_s1 1411.930000 61380.8710405953090 629.224 ar -pps 1 -snr 8.4 -tobs 16080 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+20261206_141214_pulsar.h5_p 1411.930000 61380.9637561231079 125.542 ar -pps 1 -snr 42.3 -tobs 64261 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+20261206_141214_pulsar.h5_s2 1411.930000 61381.0571580975999 162.415 ar -pps 1 -snr 32.7 -tobs 16080 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+20261206_141214_pulsar.h5_s3 1411.930000 61381.2429283837229 393.932 ar -pps 1 -snr 13.5 -tobs 16021 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1

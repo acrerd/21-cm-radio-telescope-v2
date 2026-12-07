@@ -221,7 +221,7 @@ The older \code{phase\_track} integrated the topocentric period from the radial-
 \item Row times from the marks (mid-row), and phases interpolated from the absolute-phase knots.
 \item \textbf{Baseline:} each channel is divided by its median over 1\,s blocks, less one. The result is a fractional excess over the system level, the same units at any bandwidth. The 1\,s block matches the 408\,MHz pipeline; a 1\% duty-cycle pulse does not move a median.
 \item \textbf{Clipping:} samples beyond 6 robust $\sigma$ (1.4826\,MAD) are given zero weight, not set to zero. They are mostly positive-only broadband bursts.
-\item \textbf{Weights:} every sample in a second gets the weight $1/\sigma^2$, where $\sigma^2$ is that second's variance over its unclipped samples. This is weighting by \emph{noise}, not by SNR. Weighting by measured SNR would favour stretches where the noise happened to line up with the pulse.
+\item \textbf{Weights:} every sample in a second gets the weight $1/\sigma^2$, where $\sigma^2$ is that second's variance over its unclipped samples. This is weighting by \emph{noise}, not by SNR. Weighting a stretch by its own measured SNR would favour stretches where the noise happened to line up with the pulse. The pulsar's scintillation is taken into account afterwards, from the sub-profiles, with weights that never use a stretch's own signal (\S\ref{sec:scintw}).
 \item \textbf{Accumulate} $\sum w y$ and $\sum w$ into 60\,s sub-profiles of a 256-bin fold, and into a 1024-bin fold for timing when requested.
 \end{enumerate}
 
@@ -234,6 +234,41 @@ The older \code{phase\_track} integrated the topocentric period from the radial-
 \end{description}
 
 The quoted SNR moves by a few tenths depending on where the pulse falls against the bin edges. The second decimal place of any single SNR is not meaningful.
+
+\subsection{Scintillation weights}
+\label{sec:scintw}
+B0329+54 scintillates: its received flux changes by factors of several over tens of minutes (\S\ref{sec:expect}). On the night of 6--7 December it stood at 2.3\,Jy for twenty minutes against a night's mean of 0.42\,Jy, and spent other hours near zero. A fold weighted only by noise gives those hours the same weight as the bright ones, so they add noise and little signal. For a fold whose stretches $i$ carry pulse amplitude $a_i$ in noise $\sigma_i$, the combination with the highest SNR weights each by $a_i/\sigma_i^2$, not $1/\sigma_i^2$. With equal noise the gain over equal weights is $\sqrt{\langle a^2\rangle}/\langle a\rangle$: 1.39 on 6--7 December, from its 10-minute amplitudes less their noise.
+
+The amplitudes are not known and have to be estimated from the data, which is where the hazard noted above comes in. \code{pulsar\_toa.scintillation\_weights} works on the 60\,s sub-profiles of the 1024-bin fold:
+\begin{enumerate}
+\item The run's noise-weighted profile is fitted with the template (\S\ref{sec:toa}) for the pulse phase. Each piece's amplitude $\hat a_j$ is its least-squares fit to the template at that phase, and its error $e_j$ follows from its off-pulse scatter.
+\item Piece $i$'s amplitude is estimated as the mean of $\hat a_j$ over the pieces within $\pm10$ ($\pm10$\,minutes), \emph{with $i$ itself left out}. The neighbours' noise is independent of piece $i$'s, so the weight cannot follow piece $i$'s noise. Measured on 6--7 December with the scrambled-noise test below (600 copies, the same copies for every weighting): weighting each piece by its own amplitude reads 1.76 times the noise-weighted SNR, more than the 1.39 the scintillation allows at most, and the excess is noise counted as signal; the neighbour estimate reads 1.30.
+\item That estimate is pulled toward the run's mean amplitude $m$:
+\[
+\tilde a_i = m + k_i\,(\bar a_i - m), \qquad k_i = \frac{v}{v + \bar e_i^2},
+\]
+where $\bar a_i$ is the neighbours' mean, $\bar e_i^2$ its noise variance, and $v$ the variance of $\bar a$ over the run less the mean of $\bar e^2$, the part of its spread that is real. Where the neighbours measure the amplitude poorly, $k\to0$ and the weights are equal; where the scintillation stands well above the noise, $k\to1$ and the weights follow it. Negative estimates are set to zero.
+\item The factor applied to piece $i$ is $f_i = \tilde a_i/m$, so $f$ is one on average. The weighted fold is $\sum f_i S_i / \sum f_i C_i$, where $S_i$ and $C_i$ are the piece's noise-weighted sums (\S\ref{sec:fold}), so the effective weight is $\tilde a_i/\sigma_i^2$.
+\item A run whose noise-weighted template SNR is below 5 keeps equal weights: with no detection there is nothing to estimate them from.
+\end{enumerate}
+
+\paragraph{How it was tested.} The SNR of a weighted fold cannot be judged against the off-pulse scatter of the same profile alone, which on 60\,s and shorter pieces reads 1.3 times too high because of correlated noise between bins. The test instead builds 200 copies of each run in which every piece's residual (the piece less its fitted pulse) is rotated to a random phase, combines them with the same weights, and takes the spread of the template statistic as the noise. Over twelve nights from 24 November to 6 December, against the noise-weighted fold on the same noise measure:
+\begin{itemize}
+\item $\pm10$ pieces with the pull toward the mean: 1.01--1.48 times the SNR, median about 1.2, on every night that detected the pulsar. Each ratio is good to about $\pm10\%$ with 200 copies drawn separately for each weighting; 6--7 December read 1.48 that way and 1.30 with 600 copies shared between them.
+\item $\pm20$ pieces: a little worse, since it smooths over the scintillation; $\pm1$--2 pieces: noisier, losing on several nights.
+\item Neighbours' means without the pull toward the mean: close to the version above at $\pm10$, but much worse at short windows, where clipping noisy estimates at zero throws away good stretches.
+\item The night of 1--2 December, when the altitude counter ran away and the pulsar was lost after three hours (SNR 2.6): weighting gives 0.29 times. This is why weighting needs a detection to start from.
+\end{itemize}
+
+\paragraph{Where it is used.}
+\begin{itemize}
+\item \textbf{TOAs} (\S\ref{sec:toa}): every run and segment is fitted on the weighted profile; one set of weights is computed for the run and each segment takes its own pieces' share. The \code{.tim} line carries \code{-sw 1}, and the JSON beside it keeps \code{snr\_equal}, the noise-weighted SNR. Weighting changes the precision of a TOA, not its expectation, provided the pulse shape does not change with brightness. On 6--7 December the TOA error fell from 166 to 126\,\textmu s, and the phase moved by 0.02\,ms.
+\item \textbf{Stored profiles} keep both sums: \code{S}, \code{C} noise-weighted and \code{Sw}, \code{Cw} weighted. A session TOA is fitted on the weighted sums of its pieces, and the stack fits its SNR on them too.
+\item \textbf{Not the flux density.} A weighted mean favours the bright stretches and so reads high, by the same factor that it gains. Every flux density (the plot's title, the stack's box) stays on the noise-weighted fold.
+\item \textbf{The plot} quotes both: ``template S/N 31.9, 42.3 scintillation-weighted''. The matched SNR, the profile and the sub-integrations are drawn noise-weighted.
+\end{itemize}
+
+TOAs written before 7 December are noise-weighted and carry no \code{-sw} flag, or \code{-sw 0}. Both kinds estimate the same arrival time; a re-analysis of the archive would bring the older nights onto the weighted fit. Nights are still combined in the stack with noise weights only; weighting them by their brightness as well would gain more, since the nights differ by up to ten times, and has not been tested.
 
 \subsection{Expected sensitivity}
 \label{sec:expect}
@@ -326,9 +361,9 @@ A TOA is written only when the template SNR is at least 6 (\code{MIN\_TOA\_SNR})
 Each TOA is one line in tempo2 format. Night TOAs go in \code{pulsar\_timing/b0329.tim}, and segments and monitor pieces in \code{pulsar\_timing/b0329\_segments.tim}; \code{write\_tim} routes each line by its name. The two are kept apart because a segment or a piece is the same data as its night again: a timing program given both in one file cannot know that, and would count every night twice. \code{b0329.tim} is the file to fit, with any timing program; the segments file is a check on it and is never fitted with it. The line format is the same in both:
 \begin{verbatim}
 <name> <freq MHz> <MJD UTC> <error us> ar -pps 0|1 -snr S -tobs s -bw MHz
-       -be b200 -fe sawbird -tmpl epn_hx97b_1410
+       -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 0|1
 \end{verbatim}
-Lines are keyed by name, so re-analysing a recording replaces its lines rather than duplicating them, and the file is kept in time order. \code{-pps 0} marks a host-clock TOA (the first two nights), \code{-pps 1} one timed by the PPS (every night from 28 September); the par file adds \code{EQUAD -pps 0 2000} (\textmu s) in quadrature for those. \code{B0329+54.par} is written from the same parameters the fold uses (\code{UNITS TDB}, \code{EPHEM DE421}, \code{CLK TT(TAI)}). A JSON record next to each line keeps the full fit.
+Lines are keyed by name, so re-analysing a recording replaces its lines rather than duplicating them, and the file is kept in time order. \code{-pps 0} marks a host-clock TOA (the first two nights), \code{-pps 1} one timed by the PPS (every night from 28 September); the par file adds \code{EQUAD -pps 0 2000} (\textmu s) in quadrature for those. \code{-sw 1} marks a TOA fitted on the scintillation-weighted profile (\S\ref{sec:scintw}), from 7 December; the \code{-snr} is then the weighted one. \code{B0329+54.par} is written from the same parameters the fold uses (\code{UNITS TDB}, \code{EPHEM DE421}, \code{CLK TT(TAI)}). A JSON record next to each line keeps the full fit.
 
 %-----------------------------------------------------------------------------
 \section{Timing with PINT}
@@ -357,7 +392,7 @@ Here $(f, \dot f, \ddot f)$ come from a cubic fit to our absolute phase over the
 \section{The pulsar plot}
 Plot Result on a pulsar recording runs one fold with the timing bins and draws four panels.
 \begin{description}
-\item[Top left] This run's profile at the predicted period, in blue, with the best-searched period in orange. Two periods, pulse at 0.5 and 1.5; baseline at the off-pulse median. Drawn in antenna temperature, mK, as the fraction of total power times $T_\mathrm{sys}$ (\code{radiometer\_scale}), with \% of total power as a secondary axis on the right; in \% alone when there is no calibration. The title carries the matched SNR and the period-averaged flux density, with the $T_\mathrm{sys}$ and $A_e$ used and whether they are the recording's own (\code{recorded}) or the calibration in force now (\code{current}).
+\item[Top left] This run's profile at the predicted period, in blue, with the best-searched period in orange. Two periods, pulse at 0.5 and 1.5; baseline at the off-pulse median. Drawn in antenna temperature, mK, as the fraction of total power times $T_\mathrm{sys}$ (\code{radiometer\_scale}), with \% of total power as a secondary axis on the right; in \% alone when there is no calibration. The title carries the matched SNR, the template SNR noise-weighted and scintillation-weighted (\S\ref{sec:scintw}), and the period-averaged flux density, with the $T_\mathrm{sys}$ and $A_e$ used and whether they are the recording's own (\code{recorded}) or the calibration in force now (\code{current}).
 \item[Bottom left] 10-minute sub-integrations on exactly the same two-period axis: the pixel edges fall on the profile's bin edges, and the axes are shared.
 \item[Top right] All runs stacked at the absolute phase from the stored profiles, phase 0.25--0.75, with the fitted template overlaid. Each night is converted to kelvin on its own $T_\mathrm{sys}$ before the nights are added, with the same noise weights (\code{accumulated\_profile(calibrated=True)}), so a stack of nights under different calibrations is still on one scale. It is drawn in mK with its flux density in a box, and the template at the stack's weighted-mean $T_\mathrm{sys}$. If any night has no calibration, own or current, it falls back to units of the fitted template's peak.
 \item[Bottom right] PINT residuals: night TOAs in red (filled circles for PPS time, open squares for host clock), segments and pieces in grey, statistical errors only, with $P$ and $\dot P$ fitted or held at the data epoch. A host-clock night also gets a faint outer bar, statistical and the 2\,ms EQUAD together, which is what the fit weights it by.

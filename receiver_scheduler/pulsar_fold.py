@@ -894,6 +894,18 @@ def plot_recording(path, out_path, pulsar=None, pdf_path=None):
         except Exception as exc:                          # noqa: BLE001 - the plot still draws
             fitres = {"error": str(exc)}
     toa = r.pop("toa")
+    # The template S/N two ways: the noise-weighted fold, and with the
+    # scintillation weights the TOA uses (pulsar_toa.scintillation_weights).
+    tm_run = T.template(T.TOA_BINS, toa["dt_s"], toa["bw_hz"] or 8e6, toa["freq_hz"])
+    f_sw, sw_info = T.scintillation_weights(toa["S"], toa["C"], tm_run)
+    s_eq, c_eq = toa["S"].sum(axis=0), toa["C"].sum(axis=0)
+    snr_eq = T.fit_shift(np.where(c_eq > 0, s_eq / np.maximum(c_eq, 1e-300), 0.0), tm_run)["snr"]
+    if sw_info["applied"]:
+        s_w, c_w = T.weighted_sums(toa["S"], toa["C"], f_sw)
+        snr_w = T.fit_shift(np.where(c_w > 0, s_w / np.maximum(c_w, 1e-300), 0.0), tm_run)["snr"]
+        snr_line = "template S/N %.1f, %.1f scintillation-weighted" % (snr_eq, snr_w)
+    else:
+        snr_line = "template S/N %.1f (not weighted: %s)" % (snr_eq, sw_info["reason"])
     nb = r["nbins"]
     edges = np.linspace(0.0, 2.0, 2 * nb + 1)
 
@@ -931,8 +943,8 @@ def plot_recording(path, out_path, pulsar=None, pdf_path=None):
             s_, e_, t_sys, k_jy * 2 * BOLTZMANN / 1e-26)
     else:
         a0.set_ylabel("excess over the off-pulse level (%)")
-    a0.set_title("matched SNR %.1f at the predicted period, %.0f min, %d folds%s"
-                 % (r["snr_matched"], r["duration_s"] / 60, r["n_periods"], flux), fontsize=10)
+    a0.set_title("matched SNR %.1f at the predicted period, %.0f min, %d folds\n%s%s"
+                 % (r["snr_matched"], r["duration_s"] / 60, r["n_periods"], snr_line, flux), fontsize=10)
     plt.setp(a0.get_xticklabels(), visible=False)
 
     # the sub-integrations on the same axis, two periods, pixel edges on the bin edges
@@ -1019,7 +1031,9 @@ def plot_recording(path, out_path, pulsar=None, pdf_path=None):
         a2.plot(ph, model * ysc2, color="C3", lw=1.0, alpha=0.4, label="EPN 1410 MHz, fitted")
         a2.axvline(0.5, color="0.5", lw=0.6, ls=":")
         a2.set_xlim(0.25, 0.75)                          # the pulse and its outriders, stretched
-        a2.set_title("accumulated profile: template SNR %.1f" % f["snr"], fontsize=10)
+        fw = T.fit_shift(acc["profile_weighted"], tm) if acc.get("profile_weighted") is not None else None
+        a2.set_title("accumulated profile: template SNR %.1f%s" % (
+            f["snr"], ", %.1f scintillation-weighted" % fw["snr"] if fw else ""), fontsize=10)
         # the template's peak near the top, the noise below zero in view, room for the legend
         top = unit * ysc2
         mid = (np.arange(len(shown)) + 0.5) / len(shown)

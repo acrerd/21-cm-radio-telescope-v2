@@ -381,3 +381,66 @@ def test_a_toa_is_labelled_with_the_frequency_its_pulse_arrived_at():
     assert T.toa_freq_mhz(1413.0e6, None) == 1413.0
     k = PF.K_DM_S * PF.B0329["dm"]
     assert 80e-6 < k * (1 / 1411.93 ** 2 - 1 / 1413.0 ** 2) < 90e-6
+
+
+def _scintillating_run(amps, noise, seed=0):
+    """60 s pieces of a 1024-bin fold: the template at phase 0.5 scaled by
+    each piece's amplitude, plus white noise; C equal throughout."""
+    rng = np.random.default_rng(seed)
+    tm = T.template(T.TOA_BINS, PF.DT_S, 32e6, 1413e6)
+    P = np.asarray(amps)[:, None] * tm[None, :] + rng.normal(0, noise, (len(amps), T.TOA_BINS))
+    C = np.full_like(P, 50.0)
+    return P * C, C, tm
+
+
+def _snr(S, C, tm, f=None):
+    s, c = T.weighted_sums(S, C, np.ones(len(S)) if f is None else f)
+    return T.fit_shift(s / c, tm)["snr"]
+
+
+def test_the_neighbour_mean_leaves_the_piece_itself_out():
+    x = np.array([1.0, 2.0, 100.0, 4.0, 5.0]); ok = np.ones(5, bool)
+    est, cnt = T._neighbour_means(x, ok, 1)
+    assert est[2] == pytest.approx(3.0) and cnt[2] == 2           # (2 + 4) / 2: its own 100 is not in it
+    assert est[0] == pytest.approx(2.0) and cnt[0] == 1
+    ok[3] = False                                                  # an empty piece counts for nothing
+    est, cnt = T._neighbour_means(x, ok, 1)
+    assert est[2] == pytest.approx(2.0) and cnt[2] == 1
+
+
+def test_scintillation_weights_follow_a_scintillating_pulsar_and_gain():
+    """A pulse that is bright for an hour in eighteen: the weights rise
+    through the bright hour, and the weighted fold beats the equal one, on
+    average over noise realisations."""
+    n = 1080
+    t = np.arange(n)
+    amps = 0.3 + 3.0 * np.exp(-0.5 * ((t - 600) / 15.0) ** 2)   # a 35-min scintle
+    gains = []
+    for seed in range(6):
+        S, C, tm = _scintillating_run(amps, 2.0, seed)
+        f, info = T.scintillation_weights(S, C, tm)
+        assert info["applied"]
+        gains.append(_snr(S, C, tm, f) / _snr(S, C, tm))
+    assert np.mean(gains) > 1.3
+    assert f[600] > 3 * np.median(f) and f.mean() == pytest.approx(1.0, abs=0.15)
+
+
+def test_a_steady_pulsar_keeps_near_equal_weights():
+    S, C, tm = _scintillating_run(np.full(600, 0.5), 2.0, seed=4)
+    f, info = T.scintillation_weights(S, C, tm)
+    assert info["applied"] and np.std(f) < 0.25
+    assert _snr(S, C, tm, f) > 0.95 * _snr(S, C, tm)
+
+
+def test_no_detection_means_equal_weights():
+    S, C, tm = _scintillating_run(np.zeros(600), 2.0, seed=5)
+    f, info = T.scintillation_weights(S, C, tm)
+    assert not info["applied"] and "below" in info["reason"] and np.all(f == 1.0)
+
+
+def test_the_tim_line_says_whether_the_toa_was_weighted():
+    t = {"name": "x", "freq_mhz": 1411.93, "mjd": "61380.5", "err_us": 200.0, "pps": 1, "snr": 30.0,
+         "tobs_s": 64000, "bw_mhz": 32.0, "template": T.TEMPLATE_NAME, "scint_weighted": 1}
+    assert T.tim_line(t).endswith("-sw 1")
+    del t["scint_weighted"]
+    assert T.tim_line(t).endswith("-sw 0")
