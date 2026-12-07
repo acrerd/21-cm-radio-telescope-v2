@@ -53,7 +53,7 @@ C a within-run check, never to be fitted together with that file.
 20261013_184416_pulsar.h5_s0 1411.930000 61326.8283744194248 445.999 ar -pps 1 -snr 11.9 -tobs 15420 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
 20261013_184416_pulsar.h5_p 1411.930000 61327.0960567943531 298.848 ar -pps 1 -snr 17.8 -tobs 61677 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
 20261013_184416_pulsar.h5_s2 1411.930000 61327.1853173874622 628.851 ar -pps 1 -snr 8.4 -tobs 15420 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
-20261013_184416_pulsar.h5_s3 1411.930000 61327.3637642212902 667.582 ar -pps 1 -snr 8.0 -tobs 15417 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+20261013_184416_pulsar.h5_s3 1411.930000 61327.3637642328110 579.820 ar -pps 1 -snr 9.2 -tobs 15417 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 0
 20261014_184016_pulsar.h5_s0 1411.930000 61327.8269701417674 532.331 ar -pps 1 -snr 10.0 -tobs 15660 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
 20261014_184016_pulsar.h5_p 1411.930000 61328.0978034598518 435.366 ar -pps 1 -snr 12.2 -tobs 62460 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
 20261015_183612_pulsar.h5_p 1411.930000 61329.0995015478879 813.881 ar -pps 1 -snr 6.5 -tobs 63239 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
@@ -61,7 +61,7 @@ C a within-run check, never to be fitted together with that file.
 20261017_182815_pulsar.h5_s1 1411.930000 61331.0071649427381 512.495 ar -pps 1 -snr 10.4 -tobs 16080 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
 20261017_182815_pulsar.h5_p 1411.930000 61331.1002050362003 387.978 ar -pps 1 -snr 13.7 -tobs 64317 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
 20261018_182415_pulsar.h5_p 1411.930000 61332.0974242497125 812.095 ar -pps 1 -snr 6.5 -tobs 64319 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
-20261019_182116_pulsar.h5_p 1411.930000 61333.0950332328594 718.655 ar -pps 1 -snr 7.4 -tobs 64260 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+20261019_182116_pulsar.h5_p 1411.930000 61333.0950332212862 734.795 ar -pps 1 -snr 7.2 -tobs 64260 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 0
 20261020_181715_pulsar.h5_s0 1411.930000 61333.8134312292437 834.516 ar -pps 1 -snr 6.4 -tobs 16080 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
 20261020_181715_pulsar.h5_p 1411.930000 61334.0922381135821 349.306 ar -pps 1 -snr 15.2 -tobs 64259 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
 20261020_181715_pulsar.h5_s2 1411.930000 61334.1856506814394 623.151 ar -pps 1 -snr 8.5 -tobs 16080 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
@@ -77,8 +77,8 @@ C a within-run check, never to be fitted together with that file.
 20261029_164120_pulsar.h5_s0 1411.930000 61342.7888203255060 624.938 ar -pps 1 -snr 8.5 -tobs 16140 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
 20261029_164120_pulsar.h5_p 1411.930000 61343.0676467167200 366.270 ar -pps 1 -snr 14.5 -tobs 64321 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
 20261029_164120_pulsar.h5_s2 1411.930000 61343.1613910693924 516.835 ar -pps 1 -snr 10.3 -tobs 16080 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
-20261030_163706_pulsar.h5_s0 1411.930000 61343.7858795225620 801.403 ar -pps 1 -snr 6.6 -tobs 16140 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
-20261030_163706_pulsar.h5_p 1411.930000 61344.0647062527995 637.790 ar -pps 1 -snr 8.3 -tobs 64320 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+20261030_163706_pulsar.h5_s0 1411.930000 61343.7858795331888 664.496 ar -pps 1 -snr 8.0 -tobs 16140 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 0
+20261030_163706_pulsar.h5_p 1411.930000 61344.0647062715033 703.259 ar -pps 1 -snr 7.6 -tobs 64320 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 0
 20261031_163314_pulsar.h5_p 1411.930000 61345.0619986247492 518.719 ar -pps 1 -snr 10.2 -tobs 64316 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
 20261101_164542_pulsar.h5_p 1411.930000 61346.0647667447008 380.337 ar -pps 1 -snr 14.0 -tobs 63299 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
 20261101_164542_pulsar.h5_s2 1411.930000 61346.1567831160211 831.695 ar -pps 1 -snr 6.4 -tobs 15840 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
@@ -90,7 +90,7 @@ C a within-run check, never to be fitted together with that file.
 20261103_162216_pulsar.h5_p 1411.930000 61348.0540652457707 821.279 ar -pps 1 -snr 6.5 -tobs 64260 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
 20261104_161816_pulsar.h5_s0 1411.930000 61348.7724598003758 740.269 ar -pps 1 -snr 7.2 -tobs 16080 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
 20261104_161816_pulsar.h5_p 1411.930000 61349.0512635210212 801.301 ar -pps 1 -snr 6.6 -tobs 64258 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
-20261105_161417_pulsar.h5_p 1411.930000 61350.0484879034233 360.546 ar -pps 1 -snr 14.7 -tobs 64258 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+20261105_161417_pulsar.h5_p 1411.930000 61350.0484878965053 403.365 ar -pps 1 -snr 13.2 -tobs 64258 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 0
 20261105_161417_pulsar.h5_s2 1411.930000 61350.1419023167535 426.478 ar -pps 1 -snr 12.5 -tobs 16080 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
 20261105_161417_pulsar.h5_s3 1411.930000 61350.3276561554990 790.750 ar -pps 1 -snr 6.7 -tobs 16018 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
 20261106_161015_pulsar.h5_s0 1411.930000 61350.7669008515610 839.197 ar -pps 1 -snr 6.3 -tobs 16080 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
@@ -117,9 +117,9 @@ C a within-run check, never to be fitted together with that file.
 20261113_154214_pulsar.h5_s0 1411.930000 61357.7474335953510 348.202 ar -pps 1 -snr 15.3 -tobs 16080 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
 20261113_154214_pulsar.h5_s1 1411.930000 61357.9335448198986 374.371 ar -pps 1 -snr 14.2 -tobs 16080 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
 20261113_154214_pulsar.h5_p 1411.930000 61358.0265880779867 236.071 ar -pps 1 -snr 22.5 -tobs 64318 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
-20261113_154214_pulsar.h5_s3 1411.930000 61358.3057511263175 652.667 ar -pps 1 -snr 8.1 -tobs 16078 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+20261113_154214_pulsar.h5_s3 1411.930000 61358.3057511342703 663.356 ar -pps 1 -snr 8.0 -tobs 16078 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 0
 20261114_153816_pulsar.h5_s0 1411.930000 61358.7446781681450 301.085 ar -pps 1 -snr 17.6 -tobs 16080 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
-20261114_153816_pulsar.h5_s1 1411.930000 61358.9307896365777 574.617 ar -pps 1 -snr 9.2 -tobs 16080 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+20261114_153816_pulsar.h5_s1 1411.930000 61358.9307896424747 538.445 ar -pps 1 -snr 9.9 -tobs 16080 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 0
 20261114_153816_pulsar.h5_p 1411.930000 61359.0238330410366 219.498 ar -pps 1 -snr 24.2 -tobs 64317 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
 20261114_153816_pulsar.h5_s2 1411.930000 61359.1169012848205 580.853 ar -pps 1 -snr 9.1 -tobs 16080 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
 20261114_153816_pulsar.h5_s3 1411.930000 61359.3029964832437 493.645 ar -pps 1 -snr 10.8 -tobs 16077 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
@@ -132,7 +132,7 @@ C a within-run check, never to be fitted together with that file.
 20261116_153016_pulsar.h5_p 1411.930000 61361.0183023799542 196.833 ar -pps 1 -snr 27.0 -tobs 64317 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
 20261116_153016_pulsar.h5_s3 1411.930000 61361.2974748813526 545.503 ar -pps 1 -snr 9.7 -tobs 16077 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
 20261117_152712_pulsar.h5_s0 1411.930000 61361.7369909406591 256.293 ar -pps 1 -snr 20.7 -tobs 16080 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
-20261117_152712_pulsar.h5_s1 1411.930000 61361.9231032073939 665.303 ar -pps 1 -snr 8.0 -tobs 16080 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+20261117_152712_pulsar.h5_s1 1411.930000 61361.9231032140277 631.764 ar -pps 1 -snr 8.4 -tobs 16080 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 0
 20261117_152712_pulsar.h5_p 1411.930000 61362.0158162093245 228.904 ar -pps 1 -snr 23.2 -tobs 64260 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
 20261118_152316_pulsar.h5_s0 1411.930000 61362.7342576948084 614.005 ar -pps 1 -snr 8.6 -tobs 16080 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
 20261118_152316_pulsar.h5_p 1411.930000 61363.0130833610092 477.066 ar -pps 1 -snr 11.1 -tobs 64261 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
@@ -175,7 +175,7 @@ C a within-run check, never to be fitted together with that file.
 20261204_142026_pulsar.h5_s1 1411.930000 61378.8767375657294 184.471 ar -pps 1 -snr 28.8 -tobs 16080 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
 20261204_142026_pulsar.h5_p 1411.930000 61378.9694445521164 122.550 ar -pps 1 -snr 43.3 -tobs 64260 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
 20261204_142026_pulsar.h5_s2 1411.930000 61379.0628462671571 358.955 ar -pps 1 -snr 14.8 -tobs 16080 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
-20261204_142026_pulsar.h5_s3 1411.930000 61379.2486077296541 363.064 ar -pps 1 -snr 14.6 -tobs 16020 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+20261204_142026_pulsar.h5_s3 1411.930000 61379.2486077387797 387.703 ar -pps 1 -snr 13.7 -tobs 16020 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 0
 20261205_141615_pulsar.h5_s0 1411.930000 61379.6877216392424 728.042 ar -pps 1 -snr 7.3 -tobs 16080 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
 20261205_141615_pulsar.h5_s1 1411.930000 61379.8738304662898 554.119 ar -pps 1 -snr 9.6 -tobs 16080 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
 20261205_141615_pulsar.h5_p 1411.930000 61379.9665210451131 314.011 ar -pps 1 -snr 16.9 -tobs 64256 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1

@@ -114,3 +114,18 @@ def _keep_tests_out_of_the_horizon_partials(tmp_path_factory):
     horizon_scan._SCRIPT_DIR = str(tmp_path_factory.mktemp("horizon_partials"))
     yield
     horizon_scan._SCRIPT_DIR = real
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _keep_tests_out_of_the_pulsar_subprofiles(tmp_path_factory):
+    """Redirect the stored 60 s pulsar pieces for the whole session
+    (2026-12-07). `pulsar_toa.cache_profile` writes them beside every stored
+    profile, so any test that stores a profile would otherwise leave
+    synthetic nights in data/pulsar_subprofiles/ for the mode search to find.
+    """
+    import pulsar_toa
+
+    real = pulsar_toa.SUBPROFILE_DIR
+    pulsar_toa.SUBPROFILE_DIR = str(tmp_path_factory.mktemp("subprofiles"))
+    yield
+    pulsar_toa.SUBPROFILE_DIR = real

@@ -69,7 +69,7 @@ def test_it_runs_pulsar_toa_quietly_with_a_segment_per_four_hours(tmp_path, monk
     done = MagicMock(returncode=0, stdout="session_2026-09-28T1942 MJD ... S/N  15.0\nwritten: ...\n", stderr="")
     with patch.object(sched.subprocess, "run", return_value=done) as run:
         result = sched.update_pulsar_timing(path)
-    cmd = run.call_args[0][0]
+    cmd = run.call_args_list[0][0][0]                   # the TOA update; the pre-render and backfill follow
     assert result["returncode"] == 0
     assert cmd[:3] == ["nice", "-n", "19"]
     assert "pulsar_toa.py" in " ".join(cmd) and path in cmd
@@ -133,3 +133,18 @@ def test_a_failed_start_or_a_stray_file_is_skipped(tmp_path, monkeypatch):
         assert sched.update_pulsar_timing(elsewhere) is None
         assert sched.update_pulsar_timing(str(tmp_path / "missing.h5")) is None
     assert not run.called
+
+
+def test_the_backfill_stops_before_the_next_pulsar_window(monkeypatch):
+    import time as _time
+    from datetime import datetime, timedelta
+    now = datetime.now()
+    monkeypatch.setattr(sched, "load_config", lambda: {"pulsar_monitor": True})
+    monkeypatch.setattr(sched, "pulsar_window_for",
+                        lambda n, cfg, prof, alt: (now + timedelta(hours=2), now + timedelta(hours=20), False))
+    until = sched.pulsar_backfill_deadline(now)
+    assert until == pytest.approx((now + timedelta(hours=2)).timestamp() - sched.PULSAR_BACKFILL_MARGIN_S, abs=1)
+    monkeypatch.setattr(sched, "pulsar_window_for", lambda n, cfg, prof, alt: (now, now + timedelta(hours=18), True))
+    assert sched.pulsar_backfill_deadline(now) is None                 # a window is open: nothing
+    monkeypatch.setattr(sched, "load_config", lambda: {"pulsar_monitor": False})
+    assert sched.pulsar_backfill_deadline(now) == pytest.approx(_time.time() + sched.PULSAR_BACKFILL_MAX_S, abs=5)

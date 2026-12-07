@@ -8937,7 +8937,62 @@ def update_pulsar_timing(path: str) -> Optional[dict]:
         # After the TOAs, since the plot's stack and residuals come from
         # them: drawn now, the first look at the run is a cache hit.
         prerender_observation_plot(path)
+        backfill_pulsar_subprofiles()
     return {'returncode': out.returncode, 'output': out.stdout}
+
+
+PULSAR_BACKFILL_MARGIN_S = 900       # stop this long before the next pulsar window opens
+PULSAR_BACKFILL_MAX_S = 4 * 3600
+
+
+def pulsar_backfill_deadline(now: Optional[datetime] = None) -> Optional[float]:
+    """When a sub-profile backfill must stop (unix): PULSAR_BACKFILL_MARGIN_S
+    before the next pulsar window opens, at most PULSAR_BACKFILL_MAX_S away;
+    None if a window is open now. The pulsar run that just ended is the
+    reason this runs, so its pieces are already stored."""
+    now = now or datetime.now()
+    limit = time.time() + PULSAR_BACKFILL_MAX_S
+    cfg = load_config()
+    if not cfg.get('pulsar_monitor', False):
+        return limit
+    try:
+        import horizon_store
+        opens, _closes, open_now = pulsar_window_for(
+            now, cfg, horizon_store.load_active(), float(cfg.get('min_elevation', 10.0)))
+    except Exception as exc:                              # noqa: BLE001
+        log.warning("Pulsar sub-profiles: no window for the deadline (%s); stopping by %d h",
+                    exc, PULSAR_BACKFILL_MAX_S // 3600)
+        return limit
+    if open_now:
+        return None
+    return min(limit, opens.timestamp() - PULSAR_BACKFILL_MARGIN_S)
+
+
+def backfill_pulsar_subprofiles() -> None:
+    """Store the 60 s pieces of any pulsar recording that lacks them
+    (pulsar_toa --backfill-subprofiles; 2026-12-07, for the mode-change
+    search), after a pulsar run's TOAs and plot, at the lowest CPU and disk
+    priority, finishing before the next window opens. Each recording takes
+    about 30 s; the archive of 75, once, about 40 min. Logged line by line."""
+    until = pulsar_backfill_deadline()
+    if until is None or until <= time.time() + 60:
+        return
+    cmd = [sys.executable, os.path.join(_SCRIPT_DIR, 'pulsar_toa.py'), '--backfill-subprofiles',
+           '--until', '%.0f' % until]
+    if sys.platform != 'win32':
+        cmd = ['nice', '-n', '19'] + (['ionice', '-c', '3'] if shutil.which('ionice') else []) + cmd
+    try:
+        out = subprocess.run(cmd, capture_output=True, text=True, cwd=_SCRIPT_DIR,
+                             timeout=max(60.0, until - time.time() + 600))
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        log.warning("Pulsar sub-profiles: backfill failed: %s", exc)
+        return
+    lines = [ln for ln in out.stdout.splitlines() if ln.strip()]
+    for ln in lines:
+        log.info("Pulsar sub-profiles: %s", ln)
+    if out.returncode != 0:
+        log.warning("Pulsar sub-profiles: backfill exit %s: %s", out.returncode,
+                    (out.stderr or '').strip().splitlines()[-3:])
 
 
 PRERENDER_TIMEOUT_S = 900

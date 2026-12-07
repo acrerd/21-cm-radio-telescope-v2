@@ -12,7 +12,7 @@
  "chi2_red": 1.0,
  "snr_equal": 7.503750745889475,
  "scint_weighted": 0,
- "unweighted_because": "weighted phase 4.0 sigma from the equal one",
+ "unweighted_because": "weighted phase 17.1 sigma (same-data) from the equal one",
  "tobs_s": 14998.526911973953,
  "bw_mhz": 32.0,
  "pps": 1,

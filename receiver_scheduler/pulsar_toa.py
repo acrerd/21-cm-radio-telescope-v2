@@ -97,15 +97,27 @@ def writable(toas):
 WEIGHTED_PHASE_SIGMA = 3.0     # weighted and equal fits further apart than this: the equal fit is used
 
 
+SAME_DATA_FLOOR = 0.3          # the difference's error is never taken below this fraction of the equal fit's
+
+
 def _choose_fit(fit_w, fit_e):
     """The weighted fit unless it moved the phase: (fit, used_weights,
     reason). Weights that follow the pulsar change a TOA's precision, not its
-    phase; a weighted phase more than WEIGHTED_PHASE_SIGMA combined errors
-    from the equal one means they followed something else."""
+    phase; a weighted phase more than WEIGHTED_PHASE_SIGMA errors from the
+    equal one means they followed something else.
+
+    The two fits are of the SAME data, so their honest difference is far
+    smaller than either error: sqrt(sigma_equal^2 - sigma_weighted^2), the
+    Hausman form, for a weighted fit that is the more precise of the two.
+    Floored at SAME_DATA_FLOOR x sigma_equal, so a run the weights barely
+    help cannot fail on rounding. The first version used the two errors in
+    quadrature, as if independent, and passed 30-31 Oct's 1.6 ms move (5.5
+    sigma on the same-data error) and three others (2026-12-07)."""
     d = (fit_w["tau"] - fit_e["tau"] + 0.5) % 1.0 - 0.5
-    err = math.hypot(fit_w["sigma_tau"], fit_e["sigma_tau"])
+    se, sw = fit_e["sigma_tau"], fit_w["sigma_tau"]
+    err = math.sqrt(max(se * se - sw * sw, (SAME_DATA_FLOOR * se) ** 2))
     if err > 0 and abs(d) > WEIGHTED_PHASE_SIGMA * err:
-        return fit_e, False, "weighted phase %.1f sigma from the equal one" % (abs(d) / err)
+        return fit_e, False, "weighted phase %.1f sigma (same-data) from the equal one" % (abs(d) / err)
     return fit_w, True, ""
 HOST_CLOCK_EQUAD_US = 2000.0      # NTP root distance ~1-4 ms (timesyncd), until the PPS
 PROFILE_CACHE_DIR = os.path.join(TOA_DIR, "profiles")    # one folded profile per recording
@@ -625,7 +637,87 @@ def cache_profile(path, toa, attrs=None):
              cal_t_sys_k=float(cal.get("cal_t_sys_k", float("nan"))),
              cal_effective_area_m2=float(cal.get("cal_effective_area_m2", float("nan"))),
              cal_recorded=int("cal_t_sys_k" in a))
+    save_subprofiles(path, toa, a, f)
     return out
+
+
+# ---------------------------------------------------------------------------
+# the 60 s pieces, kept for profile-shape work (mode changes)
+
+SUBPROFILE_DIR = os.path.join(HERE, "data", "pulsar_subprofiles")   # not in git: ~2 MB a night
+SUBPROFILE_BINS = 256              # 2.8 ms: the pulse's components are 5-20 ms apart
+
+
+def _subprofile_path(path):
+    return os.path.join(SUBPROFILE_DIR, os.path.splitext(os.path.basename(path))[0] + ".npz")
+
+
+def save_subprofiles(path, toa, attrs=None, f=None):
+    """Keep a recording's 60 s pieces at SUBPROFILE_BINS (2026-12-07): the
+    stored profiles hold only whole-run sums, and a search for B0329+54's
+    mode changes needs the profile block by block. Noise-weighted sums S, C
+    per piece (float32), the scintillation factors f, the times and the
+    phase convention. Written atomically."""
+    a = attrs or {}
+    S = np.asarray(toa["S"], float); C = np.asarray(toa["C"], float)
+    g = S.shape[1] // SUBPROFILE_BINS
+    S = S.reshape(len(S), SUBPROFILE_BINS, g).sum(axis=2)
+    C = C.reshape(len(C), SUBPROFILE_BINS, g).sum(axis=2)
+    os.makedirs(SUBPROFILE_DIR, exist_ok=True)
+    out = _subprofile_path(path)
+    tmp = out + ".tmp.npz"
+    np.savez(tmp, S=S.astype(np.float32), C=C.astype(np.float32),
+             f=np.ones(len(S)) if f is None else np.asarray(f, float),
+             sub_t0=np.asarray(toa["sub_t0"], float), sub_s=float(toa["sub_s"]),
+             t_first_unix=float(toa["t_first"]), t_last_unix=float(toa["t_last"]),
+             phase_offset=PF.B0329["phase_offset"], row_centre=PF.ROW_CENTRE, nbins=SUBPROFILE_BINS,
+             recording=os.path.basename(path), session=str(a.get("pulsar_session", "") or ""),
+             freq_hz=float(toa["freq_hz"]), bw_hz=float(toa["bw_hz"] or 0.0), dt_s=float(toa["dt_s"]),
+             pps=PF.pps_timed(a))
+    os.replace(tmp, out)
+    return out
+
+
+def subprofiles_current(path):
+    """True if the recording's pieces are stored, newer than it, and on
+    today's phase convention."""
+    out = _subprofile_path(path)
+    if not os.path.exists(out) or os.path.getmtime(out) < os.path.getmtime(path):
+        return False
+    try:
+        d = np.load(out)
+        return float(d["phase_offset"]) == PF.B0329["phase_offset"] and float(d["row_centre"]) == PF.ROW_CENTRE
+    except (OSError, ValueError, KeyError):
+        return False
+
+
+def backfill_subprofiles(until_unix, min_minutes=10.0, obs_dir=None, fold=None):
+    """Store the pieces of every recording that lacks them, oldest first,
+    starting none after `until_unix`. Yields one line per recording. `fold`
+    is analyse_file, replaceable in tests."""
+    import glob
+    import h5py
+    fold = fold or (lambda p: PF.analyse_file(p, toa_bins=TOA_BINS))
+    for path in sorted(glob.glob(os.path.join(obs_dir or OBS_DIR, "*_pulsar.h5"))):
+        if subprofiles_current(path):
+            continue
+        try:
+            with h5py.File(path, "r", swmr=True) as hf:
+                minutes = hf["power"].shape[0] * float(hf.attrs.get("dt_s", 1e-3)) / 60.0
+        except Exception as exc:                          # noqa: BLE001 - one unreadable file is skipped
+            yield "skipped %s: %s" % (os.path.basename(path), exc)
+            continue
+        if minutes < min_minutes:
+            continue
+        if time.time() >= until_unix:
+            yield "stopped before %s: past the deadline" % os.path.basename(path)
+            return
+        r, attrs = fold(path)
+        toa = r["toa"]
+        tm = template(TOA_BINS, toa["dt_s"], toa["bw_hz"] or 8e6, toa["freq_hz"])
+        f, _ = scintillation_weights(toa["S"], toa["C"], tm)
+        save_subprofiles(path, toa, attrs, f)
+        yield "stored %s (%d pieces)" % (os.path.basename(path), len(toa["S"]))
 
 
 def _store_path(path):
@@ -919,10 +1011,19 @@ def timing_fit(tim_file=TIM_FILE, par_file=PAR_FILE, timeout_s=600):
 def main():
     import argparse
     ap = argparse.ArgumentParser(description="TOAs for B0329+54 from a pulsar-mode recording")
-    ap.add_argument("recording")
+    ap.add_argument("recording", nargs="?")
     ap.add_argument("--segments", type=int, default=1)
     ap.add_argument("--no-write", action="store_true")
+    ap.add_argument("--backfill-subprofiles", action="store_true",
+                    help="store the 60 s pieces of every recording lacking them, then exit")
+    ap.add_argument("--until", type=float, default=None, help="with --backfill-subprofiles: unix time to stop by")
     a = ap.parse_args()
+    if a.backfill_subprofiles:
+        for line in backfill_subprofiles(a.until if a.until is not None else time.time() + 3600.0):
+            print(line, flush=True)
+        return
+    if not a.recording:
+        ap.error("a recording is needed")
     analysis = PF.analyse_file(a.recording, toa_bins=TOA_BINS)
     if in_observations(a.recording) and not a.no_write:
         cache_profile(a.recording, analysis[0]["toa"], analysis[1])

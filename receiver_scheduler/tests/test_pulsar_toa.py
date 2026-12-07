@@ -540,9 +540,52 @@ def test_weights_that_follow_interference_neither_create_nor_move_a_toa():
 
 
 def test_choose_fit_keeps_the_weighted_fit_when_it_agrees():
+    """Same-data error sqrt(0.0010^2 - 0.0008^2) = 0.0006: a 0.0006 move is
+    one sigma and kept; 0.0020 is 3.3 sigma and rejected, though it is only
+    1.6 sigma on the two errors in quadrature - the 30-31 Oct case."""
     fit_w = {"tau": 0.0010, "sigma_tau": 0.0008, "snr": 20}
     fit_e = {"tau": 0.0004, "sigma_tau": 0.0010, "snr": 16}
     assert T._choose_fit(fit_w, fit_e)[1] is True
-    fit_w["tau"] = -0.0121
+    fit_w["tau"] = 0.0024
     f, used, why = T._choose_fit(fit_w, fit_e)
-    assert used is False and f is fit_e and "sigma" in why
+    assert used is False and f is fit_e and "same-data" in why
+    # a weighting that gains nothing: the floor, 0.3 sigma_equal, sets the scale
+    fit_w = {"tau": 0.0008, "sigma_tau": 0.0010, "snr": 16}
+    assert T._choose_fit(fit_w, fit_e)[1] is True                 # 0.0004 / 0.0003 = 1.3 sigma
+    fit_w["tau"] = 0.0016
+    assert T._choose_fit(fit_w, fit_e)[1] is False                # 4 sigma
+
+
+def test_the_60s_pieces_are_stored_and_backfilled_until_the_deadline(tmp_path, monkeypatch):
+    """A recording's pieces are kept at 256 bins; the backfill stores those
+    missing, skips a short recording, leaves current ones alone, and starts
+    nothing after its deadline."""
+    import time as _time
+    import h5py
+    obs = tmp_path / "obs"; obs.mkdir()
+    monkeypatch.setattr(T, "SUBPROFILE_DIR", str(tmp_path / "sub"))
+    recs = []
+    for name, rows in (("20261201_140000_pulsar.h5", 700), ("20261202_140000_pulsar.h5", 5),
+                       ("20261203_140000_pulsar.h5", 700)):
+        p = obs / name
+        with h5py.File(p, "w") as hf:
+            hf.create_dataset("power", data=np.zeros((rows, 1), np.float32))
+            hf.attrs["dt_s"] = 1.0                       # 700 rows of 1 s: 11.7 min; 5 rows: too short
+        recs.append(str(p))
+    r, attrs = _synthetic_analysis(np.full(20, 1.0), 1.0, seed=1)
+    folded = []
+
+    def fold(path):
+        folded.append(os.path.basename(path))
+        return r, attrs
+    lines = list(T.backfill_subprofiles(_time.time() + 600, obs_dir=str(obs), fold=fold))
+    assert folded == ["20261201_140000_pulsar.h5", "20261203_140000_pulsar.h5"]
+    assert all(ln.startswith("stored") for ln in lines) and len(lines) == 2
+    d = np.load(T._subprofile_path(recs[0]))
+    assert d["S"].shape == (20, T.SUBPROFILE_BINS) and d["S"].dtype == np.float32 and len(d["f"]) == 20
+    assert T.subprofiles_current(recs[0]) and not T.subprofiles_current(recs[1])
+    folded.clear()
+    assert list(T.backfill_subprofiles(_time.time() + 600, obs_dir=str(obs), fold=fold)) == []
+    os.utime(recs[2], (_time.time() + 5, _time.time() + 5))      # the recording changed since
+    lines = list(T.backfill_subprofiles(_time.time() - 1, obs_dir=str(obs), fold=fold))
+    assert folded == [] and lines and lines[0].startswith("stopped before 20261203")

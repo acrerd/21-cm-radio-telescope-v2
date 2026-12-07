@@ -263,8 +263,13 @@ where $\bar a_i$ is the neighbours' mean, $\bar e_i^2$ its noise variance, and $
 \paragraph{What the neighbours cannot tell from the pulsar.} The neighbour estimate assumes that the only thing at the pulse phase that persists from one minute to the next is the pulsar. Interference that lasts tens of minutes breaks that assumption: the neighbours see it too, read it as brightness, and weight it up. It happened on the run of 3--4 October. In its last half hour (10:32--10:44\,UTC on 4 October) something persistent raised the weights to five times their median. The fourth segment, a non-detection at SNR 4.8 with equal weights, read 9.2 under the weights, 8.6\,ms early, and was written to the segments file, where it stood 15$\sigma$ off the timing model. Two rules now stop this, both saying that the weights may sharpen a detection but never create or move one:
 \begin{itemize}
 \item A TOA is written only if its \emph{equal-weight} SNR passes the threshold (\code{writable}, on \code{snr\_equal}).
-\item If the weighted phase differs from the equal-weight phase by more than three combined errors, the TOA is fitted on the equal-weight profile, written with \code{-sw 0}, and its JSON says why (\code{unweighted\_because}). Weights that follow the pulsar change a TOA's precision, not its phase.
+\item If the weighted phase differs from the equal-weight phase by more than three times the error of their \emph{difference}, the TOA is fitted on the equal-weight profile, written with \code{-sw 0}, and its JSON says why (\code{unweighted\_because}). Weights that follow the pulsar change a TOA's precision, not its phase.
 \end{itemize}
+The two fits are of the same data, so their difference is much smaller than either error. For a weighted fit that is the more precise of the two, its error is
+\[
+\sigma_\mathrm{diff} = \sqrt{\sigma_\mathrm{equal}^2 - \sigma_\mathrm{weighted}^2},
+\]
+the form of the Hausman (1978) test, floored at $0.3\,\sigma_\mathrm{equal}$ so that a run the weights barely help cannot fail on rounding. The first version of the rule took the two errors in quadrature, as if independent. Against the equal-weight TOAs of the archive, that let four nights through whose phase the weights had moved by 3.0--5.5 same-data $\sigma$, where chance would give one night in several hundred: 30--31 October ($-1.62$\,ms), 19--20 October ($+1.00$\,ms), 5--6 and 19--20 November (about 0.6\,ms). All are weak nights, where persistent interference can steer the weights.
 A synthetic run with 25 minutes of pulse-shaped signal at the wrong phase, the 4 October case in miniature, is in the tests: under the old rule its segment was written at SNR 18.6 and 0.011 of a period early; under the new rules it is fitted on equal weights at the right phase. The same assumption is made by the night weights below, whose halves share any interference; the stack's weighted SNR is a display, and the phase rule does not apply to it.
 
 \paragraph{Where it is used.}
@@ -432,10 +437,13 @@ Location & In git & Contents \\
 \code{pulsar\_timing/B0329+54.par} & yes & the ephemeris the fold and PINT start from \\
 \code{pulsar\_timing/<name>.json} & yes & full record behind each TOA line \\
 \code{pulsar\_timing/profiles/<rec>.npz} & yes & each run's whole-run fold: 1024-bin $\sum wy$ and $\sum w$ at the absolute phase, with \code{phase\_offset}, \code{row\_centre}, \code{nbins}, frequency, bandwidth, time span, clock source, \code{pps}, \code{session}, and the calibration: \code{cal\_t\_sys\_k}, \code{cal\_effective\_area\_m2}, and \code{cal\_recorded} (1 if taken from the recording, 0 if from the calibration in force when the profile was stored) \\
+\code{data/pulsar\_subprofiles/<rec>.npz} & no & each run's 60\,s pieces at 256 bins (float32 $\sum wy$, $\sum w$ per piece), its scintillation factors, piece times and phase convention, about 2\,MB a night, for profile-shape work such as a search for mode changes. Written with every stored profile, and for older recordings by a backfill after each pulsar run (below); regenerated from the recordings \\
 \code{pulsar\_templates/} & yes & EPN template and its source file (CC BY 4.0, attribution in README) \\
 \code{data/presto/} & no & \code{.fil} exports and prepfold output \\
 \bottomrule
 \end{longtable}
+
+The pieces of the archive are filled in by the scheduler itself: after a pulsar run's TOAs and plot, \code{backfill\_pulsar\_subprofiles} runs \code{pulsar\_toa.py --backfill-subprofiles} at the lowest CPU and disk priority on every recording that lacks them, oldest first, and starts none later than 15 minutes before the next pulsar window opens (\code{pulsar\_backfill\_deadline}, at most 4\,h). Each recording takes about 30\,s, and each line goes to the log as \code{Pulsar sub-profiles: ...}. The first backfill, after the run ending on 8 December, covers the 75 recordings to that date.
 
 The TOAs and stored profiles are kept in git because each represents a night of telescope time, and a TOA history cannot be rebuilt from any single recording. The stacked profile is built from the stored profiles, not from the recordings on disk, so a night still counts after its recording has gone. A profile made under a different \code{phase\_offset} is rotated to the current one by a Fourier shift. The end-of-run update and Plot Result write these files; committing them is done by hand.
 
@@ -479,6 +487,7 @@ The TOAs and stored profiles are kept in git because each represents a night of 
 \item Kriegeskorte, N., Simmons, W.\,K., Bellgowan, P.\,S.\,F., Baker, C.\,I.\ 2009, Nature Neuroscience 12, 535: circular analysis, ``double dipping''.
 \item Chernozhukov, V. et al.\ 2018, Econometrics Journal 21, C1: double/debiased machine learning, cross-fitting.
 \item Efron, B. \& Morris, C.\ 1975, JASA 70, 311: Stein's estimator and empirical-Bayes shrinkage.
+\item Hausman, J.\,A.\ 1978, Econometrica 46, 1251: specification tests from the difference of an efficient and a consistent estimator.
 \end{itemize}
 
 \end{document}
