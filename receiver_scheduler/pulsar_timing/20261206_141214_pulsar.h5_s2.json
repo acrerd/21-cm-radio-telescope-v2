@@ -12,6 +12,7 @@
  "chi2_red": 1.0,
  "snr_equal": 25.250546474330722,
  "scint_weighted": 1,
+ "unweighted_because": "",
  "tobs_s": 16080.0,
  "bw_mhz": 32.0,
  "pps": 1,

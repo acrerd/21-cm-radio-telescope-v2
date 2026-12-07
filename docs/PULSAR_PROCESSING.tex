@@ -260,6 +260,13 @@ where $\bar a_i$ is the neighbours' mean, $\bar e_i^2$ its noise variance, and $
 \item The night of 1--2 December, when the altitude counter ran away and the pulsar was lost after three hours (SNR 2.6): weighting gives 0.29 times. This is why weighting needs a detection to start from.
 \end{itemize}
 
+\paragraph{What the neighbours cannot tell from the pulsar.} The neighbour estimate assumes that the only thing at the pulse phase that persists from one minute to the next is the pulsar. Interference that lasts tens of minutes breaks that assumption: the neighbours see it too, read it as brightness, and weight it up. It happened on the run of 3--4 October. In its last half hour (10:32--10:44\,UTC on 4 October) something persistent raised the weights to five times their median. The fourth segment, a non-detection at SNR 4.8 with equal weights, read 9.2 under the weights, 8.6\,ms early, and was written to the segments file, where it stood 15$\sigma$ off the timing model. Two rules now stop this, both saying that the weights may sharpen a detection but never create or move one:
+\begin{itemize}
+\item A TOA is written only if its \emph{equal-weight} SNR passes the threshold (\code{writable}, on \code{snr\_equal}).
+\item If the weighted phase differs from the equal-weight phase by more than three combined errors, the TOA is fitted on the equal-weight profile, written with \code{-sw 0}, and its JSON says why (\code{unweighted\_because}). Weights that follow the pulsar change a TOA's precision, not its phase.
+\end{itemize}
+A synthetic run with 25 minutes of pulse-shaped signal at the wrong phase, the 4 October case in miniature, is in the tests: under the old rule its segment was written at SNR 18.6 and 0.011 of a period early; under the new rules it is fitted on equal weights at the right phase. The same assumption is made by the night weights below, whose halves share any interference; the stack's weighted SNR is a display, and the phase rule does not apply to it.
+
 \paragraph{Where it is used.}
 \begin{itemize}
 \item \textbf{TOAs} (\S\ref{sec:toa}): every run and segment is fitted on the weighted profile; one set of weights is computed for the run and each segment takes its own pieces' share. The \code{.tim} line carries \code{-sw 1}, and the JSON beside it keeps \code{snr\_equal}, the noise-weighted SNR. Weighting changes the precision of a TOA, not its expectation, provided the pulse shape does not change with brightness. On 6--7 December the TOA error fell from 166 to 126\,\textmu s, and the phase moved by 0.02\,ms.
@@ -268,7 +275,20 @@ where $\bar a_i$ is the neighbours' mean, $\bar e_i^2$ its noise variance, and $
 \item \textbf{The plot} quotes both: ``template S/N 31.9, 42.3 scintillation-weighted''. The matched SNR, the profile and the sub-integrations are drawn noise-weighted.
 \end{itemize}
 
-TOAs written before 7 December are noise-weighted and carry no \code{-sw} flag, or \code{-sw 0}. Both kinds estimate the same arrival time; a re-analysis of the archive would bring the older nights onto the weighted fit. Nights are still combined in the stack with noise weights only; weighting them by their brightness as well would gain more, since the nights differ by up to ten times, and has not been tested.
+The archive was re-analysed on 7 December and both \code{.tim} files rebuilt from it, so every TOA in them was fitted under these rules and the current thresholds; lines left from earlier thresholds (segments at SNR 6.0 from before the segment threshold was raised to 7) are gone. A TOA marked \code{-sw 0} was fitted on equal weights, by one of the rules above.
+
+\paragraph{Is this standard?} Its parts are. Weighting by signal over noise variance is the matched-filter result; PSRCHIVE weights each profile by its own S/N before adding with \code{psradd -j 'w snr'} (\href{https://psrchive.readthedocs.io/en/latest/manuals/psradd.html}{psradd manual}), whose documentation says nothing of the bias. The bias of weighting data by a quantity measured on the same data is ``double dipping'' (Kriegeskorte et al.\ 2009); estimating the weights on one part of the data and applying them to another is sample splitting or cross-fitting (Chernozhukov et al.\ 2018); pulling noisy estimates toward their mean by $v/(v+e^2)$ is empirical-Bayes shrinkage (Efron \& Morris 1975). The combination applied here to a pulsar fold is our own, and has no reference beyond the tests described above.
+
+\paragraph{Between nights: each half weighted by the other.} Nights differ in brightness too, by up to ten times, and the stack (\S\ref{sec:toa}, the plot's top-right panel) gains by weighting them. The same hazard applies one level up: weighting a night by its own SNR multiplies its noise by a weight that followed that noise. The consequences are the same as within a night, and worth naming, because none of them shows in the result:
+\begin{itemize}
+\item the stack's SNR is inflated, the stack reporting more signal than there is;
+\item noise that resembles the pulse is added coherently, so data with no pulsar can produce a weak false detection;
+\item the stacked shape is pulled toward the template, hiding real differences from it, such as the excess between the main and trailing components;
+\item the stack's phase is pulled toward the phase at which the brightness was measured, with an error that looks smaller than it is.
+\end{itemize}
+Within a night the neighbour estimate avoids this. Between nights there are no neighbours to borrow from: one night's brightness does not predict the next. Instead every stored profile keeps its even and odd 60\,s pieces apart (\code{S\_half}, \code{C\_half} noise-weighted, \code{Sw\_half}, \code{Cw\_half} with the within-night weights), and \code{pulsar\_toa.night\_weights} weights each night's even half by the brightness measured in its odd half, and the odd half by the even. Interleaved minutes see the same scintillation, which changes over tens of minutes, while their noise is independent, so a weight is never correlated with the noise it multiplies. The brightness is the template amplitude of the half's noise-weighted profile at the stack's phase, pulled toward the mean of all halves by $k = v/(v + e^2)$ as within a night, clipped at zero, and normalised to a mean of one. It needs no assumption that brightness carries from night to night, and it is not upset by one night far brighter than the rest. The cost is a little precision in the weights, each coming from half the data.
+
+The stack's weighted SNR in the plot title uses these weights; the drawn profile, in mK, and its flux density stay noise-weighted, for the reason given above. A night stored before 7 December without halves counts at weight one. Session TOAs are unaffected: they combine the pieces of one night and use the within-night weights only.
 
 \subsection{Expected sensitivity}
 \label{sec:expect}
@@ -456,6 +476,9 @@ The TOAs and stored profiles are kept in git because each represents a night of 
 \item von Hoensbroech, A. \& Xilouris, K.\,M.\ 1997, A\&AS 126, 121: Effelsberg multifrequency pulsar polarimetry (EPN dataset hx97b).
 \item Luo, J. et al.\ 2021, ApJ 911, 45: PINT.
 \item Ransom, S.\,M.\ 2001, PhD thesis, Harvard: PRESTO.
+\item Kriegeskorte, N., Simmons, W.\,K., Bellgowan, P.\,S.\,F., Baker, C.\,I.\ 2009, Nature Neuroscience 12, 535: circular analysis, ``double dipping''.
+\item Chernozhukov, V. et al.\ 2018, Econometrics Journal 21, C1: double/debiased machine learning, cross-fitting.
+\item Efron, B. \& Morris, C.\ 1975, JASA 70, 311: Stein's estimator and empirical-Bayes shrinkage.
 \end{itemize}
 
 \end{document}

@@ -1,66 +1,66 @@
 FORMAT 1
-20260926_203116_pulsar.h5 1411.930000 61310.1464012536407 356.703 ar -pps 0 -snr 14.9 -tobs 57541 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-20260927_201114_pulsar.h5 1411.930000 61311.1325043710432 338.123 ar -pps 0 -snr 15.7 -tobs 57539 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-09-28T1942 1411.930000 61312.1130676850980 557.012 ar -pps 1 -snr 9.5 -tobs 57536 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-09-29T1938 1411.930000 61313.1062838158674 378.198 ar -pps 1 -snr 14.0 -tobs 55665 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-09-30T1934 1411.930000 61314.0825732508660 495.211 ar -pps 1 -snr 10.7 -tobs 49851 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-10-01T1930 1411.930000 61315.1042126570063 630.946 ar -pps 1 -snr 8.4 -tobs 57540 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-10-02T1926 1411.930000 61316.1411677254378 549.771 ar -pps 1 -snr 9.7 -tobs 64317 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-10-03T1922 1411.930000 61317.1383727149583 391.466 ar -pps 1 -snr 13.6 -tobs 64317 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-10-04T1919 1411.930000 61318.1359754484395 468.567 ar -pps 1 -snr 11.3 -tobs 64257 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-10-05T1915 1411.930000 61319.1146089944906 509.847 ar -pps 1 -snr 10.4 -tobs 61043 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-10-06T1911 1411.930000 61320.0923833510666 295.098 ar -pps 1 -snr 18.0 -tobs 57604 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-10-07T1907 1411.930000 61321.0824551534735 288.333 ar -pps 1 -snr 18.4 -tobs 56448 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-10-08T1903 1411.930000 61322.0922752148686 229.644 ar -pps 1 -snr 23.1 -tobs 58618 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-10-09T1859 1411.930000 61323.0925698367479 223.253 ar -pps 1 -snr 23.8 -tobs 59157 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-10-10T1855 1411.930000 61324.0932292412139 172.151 ar -pps 1 -snr 30.8 -tobs 59757 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-10-11T1851 1411.930000 61325.0938069242874 322.486 ar -pps 1 -snr 16.5 -tobs 60360 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-10-12T1847 1411.930000 61326.0950140508595 452.714 ar -pps 1 -snr 11.7 -tobs 61018 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-10-13T1843 1411.930000 61327.0960567962930 314.315 ar -pps 1 -snr 16.9 -tobs 61677 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-10-14T1839 1411.930000 61328.0978034626720 510.410 ar -pps 1 -snr 10.4 -tobs 62460 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-10-15T1835 1411.930000 61329.0995015439391 742.653 ar -pps 1 -snr 7.2 -tobs 63239 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-10-16T1831 1411.930000 61330.1026974580354 550.982 ar -pps 1 -snr 9.6 -tobs 64261 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-10-17T1827 1411.930000 61331.1002050325164 423.156 ar -pps 1 -snr 12.6 -tobs 64317 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-10-18T1823 1411.930000 61332.0974242519504 692.198 ar -pps 1 -snr 7.7 -tobs 64319 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-10-19T1820 1411.930000 61333.0950332212862 734.818 ar -pps 1 -snr 7.2 -tobs 64260 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-10-20T1816 1411.930000 61334.0922381155607 353.826 ar -pps 1 -snr 15.0 -tobs 64259 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-10-21T1812 1411.930000 61335.0894523888909 509.405 ar -pps 1 -snr 10.4 -tobs 64257 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-10-23T1804 1411.930000 61337.0844135796941 463.926 ar -pps 1 -snr 11.4 -tobs 64261 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-10-27T1648 1411.930000 61340.9508932957246 262.448 ar -pps 1 -snr 20.2 -tobs 43198 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-10-29T1640 1411.930000 61343.0676467170484 403.192 ar -pps 1 -snr 13.2 -tobs 64321 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-10-30T1636 1411.930000 61344.0647062715033 703.259 ar -pps 1 -snr 7.6 -tobs 64320 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-10-31T1632 1411.930000 61345.0619986286539 549.486 ar -pps 1 -snr 9.7 -tobs 64316 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-11-01T1628 1411.930000 61346.0609957872083 396.913 ar -pps 1 -snr 13.4 -tobs 63943 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-11-02T1625 1411.930000 61347.0567938750789 316.314 ar -pps 1 -snr 16.8 -tobs 64261 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-11-03T1621 1411.930000 61348.0540652409886 846.770 ar -pps 1 -snr 6.3 -tobs 64260 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-11-04T1617 1411.930000 61349.0512635217138 785.285 ar -pps 1 -snr 6.8 -tobs 64258 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-11-05T1613 1411.930000 61350.0484878965081 403.365 ar -pps 1 -snr 13.2 -tobs 64258 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-11-06T1609 1411.930000 61351.0457053378528 439.062 ar -pps 1 -snr 12.1 -tobs 64257 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-11-07T1605 1411.930000 61352.0429075974861 457.098 ar -pps 1 -snr 11.6 -tobs 64258 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-11-08T1601 1411.930000 61353.0404667982956 694.801 ar -pps 1 -snr 7.6 -tobs 64318 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-11-09T1557 1411.930000 61354.0376800238176 209.454 ar -pps 1 -snr 25.4 -tobs 64320 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-11-10T1553 1411.930000 61355.0349525076041 315.269 ar -pps 1 -snr 16.8 -tobs 64315 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-11-11T1549 1411.930000 61356.0322511842957 318.415 ar -pps 1 -snr 16.7 -tobs 64316 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-11-12T1545 1411.930000 61357.0294024009230 253.092 ar -pps 1 -snr 21.0 -tobs 64316 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-11-13T1541 1411.930000 61358.0265880754342 258.256 ar -pps 1 -snr 20.6 -tobs 64318 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-11-14T1537 1411.930000 61359.0238330415360 238.178 ar -pps 1 -snr 22.3 -tobs 64317 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-11-15T1533 1411.930000 61360.0210628695510 259.298 ar -pps 1 -snr 20.5 -tobs 64318 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-11-16T1529 1411.930000 61361.0183023812677 228.947 ar -pps 1 -snr 23.2 -tobs 64317 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-11-17T1526 1411.930000 61362.0158162103235 328.591 ar -pps 1 -snr 16.2 -tobs 64260 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-11-18T1522 1411.930000 61363.0130833643675 453.464 ar -pps 1 -snr 11.7 -tobs 64261 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-11-19T1518 1411.930000 61364.0102774992116 684.997 ar -pps 1 -snr 7.8 -tobs 64257 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-11-21T1510 1411.930000 61366.0048436993774 342.902 ar -pps 1 -snr 15.5 -tobs 64261 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-11-22T1506 1411.930000 61367.0019345931516 436.716 ar -pps 1 -snr 12.2 -tobs 64260 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-11-23T1502 1411.930000 61367.9995231233620 355.671 ar -pps 1 -snr 14.9 -tobs 64317 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-11-24T1458 1411.930000 61368.9967326629383 578.603 ar -pps 1 -snr 9.2 -tobs 64317 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-11-25T1454 1411.930000 61369.9939849662394 400.984 ar -pps 1 -snr 13.2 -tobs 64321 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-11-26T1450 1411.930000 61371.0023121699746 435.977 ar -pps 1 -snr 12.2 -tobs 62263 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-11-27T1446 1411.930000 61371.9884194739853 409.500 ar -pps 1 -snr 13.0 -tobs 64320 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-11-28T1442 1411.930000 61372.9856430083872 283.989 ar -pps 1 -snr 18.7 -tobs 64318 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-11-29T1438 1411.930000 61373.9828679892228 318.000 ar -pps 1 -snr 16.7 -tobs 64319 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-11-30T1434 1411.930000 61374.9800530624638 483.248 ar -pps 1 -snr 11.0 -tobs 64317 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-12-02T1427 1411.930000 61376.9748492868659 349.689 ar -pps 1 -snr 15.2 -tobs 64257 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-12-03T1423 1411.930000 61377.9724108445920 219.745 ar -pps 1 -snr 24.2 -tobs 64258 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-12-04T1419 1411.930000 61378.9694445523592 138.750 ar -pps 1 -snr 38.3 -tobs 64260 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
-session_2026-12-05T1415 1411.930000 61379.9665210475248 320.470 ar -pps 1 -snr 16.6 -tobs 64256 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410
+20260926_203116_pulsar.h5 1411.930000 61310.1464012512509 350.232 ar -pps 0 -snr 15.2 -tobs 57541 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+20260927_201114_pulsar.h5 1411.930000 61311.1325043720007 312.830 ar -pps 0 -snr 17.0 -tobs 57539 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-09-28T1942 1411.930000 61312.1130676858679 579.858 ar -pps 1 -snr 9.2 -tobs 57536 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-09-29T1938 1411.930000 61313.1062838168553 366.286 ar -pps 1 -snr 14.5 -tobs 55665 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-09-30T1934 1411.930000 61314.0825732552012 472.956 ar -pps 1 -snr 11.2 -tobs 49851 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-10-01T1930 1411.930000 61315.1042126536894 681.504 ar -pps 1 -snr 7.8 -tobs 57540 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-10-02T1926 1411.930000 61316.1411677240249 476.696 ar -pps 1 -snr 11.1 -tobs 64317 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-10-03T1922 1411.930000 61317.1383727188822 327.935 ar -pps 1 -snr 16.2 -tobs 64317 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-10-04T1919 1411.930000 61318.1359754463975 413.797 ar -pps 1 -snr 12.8 -tobs 64257 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-10-05T1915 1411.930000 61319.1146089961849 523.981 ar -pps 1 -snr 10.1 -tobs 61043 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-10-06T1911 1411.930000 61320.0923833496731 276.302 ar -pps 1 -snr 19.2 -tobs 57604 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-10-07T1907 1411.930000 61321.0824551510618 263.634 ar -pps 1 -snr 20.1 -tobs 56448 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-10-08T1903 1411.930000 61322.0922752139855 186.063 ar -pps 1 -snr 28.5 -tobs 58618 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-10-09T1859 1411.930000 61323.0925698366651 204.759 ar -pps 1 -snr 25.9 -tobs 59157 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-10-10T1855 1411.930000 61324.0932292425136 148.725 ar -pps 1 -snr 35.7 -tobs 59757 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-10-11T1851 1411.930000 61325.0938069258575 316.153 ar -pps 1 -snr 16.8 -tobs 60360 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-10-12T1847 1411.930000 61326.0950140518171 415.569 ar -pps 1 -snr 12.8 -tobs 61018 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-10-13T1843 1411.930000 61327.0960567943531 298.848 ar -pps 1 -snr 17.8 -tobs 61677 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-10-14T1839 1411.930000 61328.0978034598518 435.366 ar -pps 1 -snr 12.2 -tobs 62460 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-10-15T1835 1411.930000 61329.0995015478907 813.881 ar -pps 1 -snr 6.5 -tobs 63239 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-10-16T1831 1411.930000 61330.1026974578478 590.831 ar -pps 1 -snr 9.0 -tobs 64261 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-10-17T1827 1411.930000 61331.1002050362003 387.978 ar -pps 1 -snr 13.7 -tobs 64317 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-10-18T1823 1411.930000 61332.0974242497153 812.095 ar -pps 1 -snr 6.5 -tobs 64319 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-10-19T1820 1411.930000 61333.0950332328594 718.655 ar -pps 1 -snr 7.4 -tobs 64260 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-10-20T1816 1411.930000 61334.0922381135821 349.306 ar -pps 1 -snr 15.2 -tobs 64259 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-10-21T1812 1411.930000 61335.0894523854278 532.384 ar -pps 1 -snr 10.0 -tobs 64257 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-10-23T1804 1411.930000 61337.0844135824122 464.421 ar -pps 1 -snr 11.4 -tobs 64261 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-10-27T1648 1411.930000 61340.9508932931418 203.428 ar -pps 1 -snr 26.1 -tobs 43198 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-10-29T1640 1411.930000 61343.0676467167200 366.270 ar -pps 1 -snr 14.5 -tobs 64321 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-10-30T1636 1411.930000 61344.0647062527995 637.790 ar -pps 1 -snr 8.3 -tobs 64320 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-10-31T1632 1411.930000 61345.0619986247464 518.719 ar -pps 1 -snr 10.2 -tobs 64316 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-11-01T1628 1411.930000 61346.0609957867088 383.710 ar -pps 1 -snr 13.8 -tobs 63943 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-11-02T1625 1411.930000 61347.0567938757412 265.510 ar -pps 1 -snr 20.0 -tobs 64261 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-11-03T1621 1411.930000 61348.0540652457707 821.279 ar -pps 1 -snr 6.5 -tobs 64260 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-11-04T1617 1411.930000 61349.0512635210184 801.301 ar -pps 1 -snr 6.6 -tobs 64258 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-11-05T1613 1411.930000 61350.0484879034233 360.546 ar -pps 1 -snr 14.7 -tobs 64258 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-11-06T1609 1411.930000 61351.0457053366635 448.121 ar -pps 1 -snr 11.9 -tobs 64257 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-11-07T1605 1411.930000 61352.0429076017991 417.474 ar -pps 1 -snr 12.7 -tobs 64258 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-11-08T1601 1411.930000 61353.0404667917170 676.245 ar -pps 1 -snr 7.9 -tobs 64318 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-11-09T1557 1411.930000 61354.0376800237872 162.841 ar -pps 1 -snr 32.6 -tobs 64320 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-11-10T1553 1411.930000 61355.0349525092570 287.206 ar -pps 1 -snr 18.5 -tobs 64315 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-11-11T1549 1411.930000 61356.0322511869034 313.041 ar -pps 1 -snr 17.0 -tobs 64316 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-11-12T1545 1411.930000 61357.0294024002166 227.135 ar -pps 1 -snr 23.4 -tobs 64316 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-11-13T1541 1411.930000 61358.0265880779894 236.071 ar -pps 1 -snr 22.5 -tobs 64318 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-11-14T1537 1411.930000 61359.0238330410366 219.498 ar -pps 1 -snr 24.2 -tobs 64317 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-11-15T1533 1411.930000 61360.0210628744684 190.351 ar -pps 1 -snr 27.9 -tobs 64318 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-11-16T1529 1411.930000 61361.0183023799514 196.833 ar -pps 1 -snr 27.0 -tobs 64317 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-11-17T1526 1411.930000 61362.0158162093245 228.904 ar -pps 1 -snr 23.2 -tobs 64260 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-11-18T1522 1411.930000 61363.0130833610064 477.066 ar -pps 1 -snr 11.1 -tobs 64261 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-11-19T1518 1411.930000 61364.0102774923157 677.436 ar -pps 1 -snr 7.8 -tobs 64257 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-11-21T1510 1411.930000 61366.0048436989828 282.443 ar -pps 1 -snr 18.8 -tobs 64261 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-11-22T1506 1411.930000 61367.0019345963222 394.530 ar -pps 1 -snr 13.5 -tobs 64260 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-11-23T1502 1411.930000 61367.9995231220788 338.401 ar -pps 1 -snr 15.7 -tobs 64317 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-11-24T1458 1411.930000 61368.9967326662276 498.287 ar -pps 1 -snr 10.7 -tobs 64317 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-11-25T1454 1411.930000 61369.9939849732899 301.650 ar -pps 1 -snr 17.6 -tobs 64321 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-11-26T1450 1411.930000 61371.0023121652973 401.240 ar -pps 1 -snr 13.2 -tobs 62263 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-11-27T1446 1411.930000 61371.9884194738915 341.366 ar -pps 1 -snr 15.6 -tobs 64320 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-11-28T1442 1411.930000 61372.9856430074959 227.448 ar -pps 1 -snr 23.4 -tobs 64318 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-11-29T1438 1411.930000 61373.9828679896339 307.642 ar -pps 1 -snr 17.3 -tobs 64319 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-11-30T1434 1411.930000 61374.9800530670638 390.665 ar -pps 1 -snr 13.6 -tobs 64317 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-12-02T1427 1411.930000 61376.9748492889079 272.871 ar -pps 1 -snr 19.5 -tobs 64257 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-12-03T1423 1411.930000 61377.9724108452350 211.432 ar -pps 1 -snr 25.1 -tobs 64258 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-12-04T1419 1411.930000 61378.9694445521164 122.550 ar -pps 1 -snr 43.3 -tobs 64260 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+session_2026-12-05T1415 1411.930000 61379.9665210451131 314.011 ar -pps 1 -snr 16.9 -tobs 64256 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
 session_2026-12-06T1411 1411.930000 61380.9637561231079 125.542 ar -pps 1 -snr 42.3 -tobs 64261 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1

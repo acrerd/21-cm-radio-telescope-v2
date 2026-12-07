@@ -444,3 +444,105 @@ def test_the_tim_line_says_whether_the_toa_was_weighted():
     assert T.tim_line(t).endswith("-sw 1")
     del t["scint_weighted"]
     assert T.tim_line(t).endswith("-sw 0")
+
+
+def _halves(night_amps, noise, seed=0, extra_even=None):
+    """Even/odd halves of several nights' folds: the template at 0.5 scaled
+    by each night's brightness, white noise; `extra_even` adds a pulse-shaped
+    excess to one night's even half only, as noise that mimics the pulse."""
+    rng = np.random.default_rng(seed)
+    tm = T.template(T.TOA_BINS, PF.DT_S, 32e6, 1413e6)
+    a = np.repeat(np.asarray(night_amps, float)[:, None], 2, axis=1)
+    P = a[:, :, None] * tm[None, None, :] + rng.normal(0, noise, (len(night_amps), 2, T.TOA_BINS))
+    if extra_even is not None:
+        n, x = extra_even
+        P[n, 0] += x * tm
+    C = np.full_like(P, 100.0)
+    return P * C, C, tm
+
+
+def test_each_half_of_a_night_is_weighted_by_the_other_half():
+    """A pulse-shaped excess in one night's even half (noise that looks like
+    the pulse) raises the weight of its ODD half, never of the even half it
+    sits in - so it is never multiplied by a weight that followed it."""
+    amps = [1.0] * 12
+    S, C, tm = _halves(amps, 1.0, seed=1)
+    g0, info = T.night_weights(S, C, tm)
+    assert info["applied"]
+    S, C, tm = _halves(amps, 1.0, seed=1, extra_even=(3, 4.0))
+    g1, _ = T.night_weights(S, C, tm)
+    assert g1[3, 1] > 1.5 * g0[3, 1]                  # the odd half follows the even half's brightness
+    assert g1[3, 0] / g1[np.arange(12) != 3, 0].mean() == pytest.approx(
+        g0[3, 0] / g0[np.arange(12) != 3, 0].mean(), rel=0.25)   # the even half is not weighted up by itself
+
+
+def test_bright_nights_count_for_more_and_the_stack_gains():
+    amps = np.array([0.2, 0.3, 3.0, 0.4, 0.2, 2.5, 0.3, 0.25, 0.35, 2.0])
+    gains = []
+    for seed in range(6):
+        S, C, tm = _halves(amps, 0.8, seed=seed)
+        g, info = T.night_weights(S, C, tm)
+        sw = (g[:, :, None] * S).sum(axis=(0, 1)); cw = (g[:, :, None] * C).sum(axis=(0, 1))
+        se = S.sum(axis=(0, 1)); ce = C.sum(axis=(0, 1))
+        gains.append(T.fit_shift(sw / cw, tm)["snr"] / T.fit_shift(se / ce, tm)["snr"])
+    assert np.mean(gains) > 1.2
+    assert g[2].mean() > 3 * g[0].mean()
+
+
+def test_no_pulsar_in_the_stack_means_equal_night_weights():
+    S, C, tm = _halves(np.zeros(8), 1.0, seed=2)
+    g, info = T.night_weights(S, C, tm)
+    assert not info["applied"] and np.all(g == 1.0)
+
+
+def _synthetic_analysis(amps, noise, junk=None, seed=0):
+    """An analyse_file result for toas_for_recording: 60 s pieces of the
+    1024-bin fold with the template at 0.5 scaled by `amps`, white noise,
+    and optionally `junk` = (first, last, amplitude, phase shift): a
+    pulse-shaped signal at the wrong phase over those pieces, as persistent
+    interference that the neighbours see too."""
+    rng = np.random.default_rng(seed)
+    tm = T.template(T.TOA_BINS, PF.DT_S, 32e6, 1413e6)
+    n = len(amps)
+    P = np.asarray(amps, float)[:, None] * tm[None, :] + rng.normal(0, noise, (n, T.TOA_BINS))
+    if junk is not None:
+        i0, i1, a, d = junk
+        P[i0:i1] += a * T._rotated(tm, d)
+    C = np.full_like(P, 50.0)
+    t0, per = 1.79e9, 0.7145
+    knots = t0 + 60.0 * np.arange(n + 2)
+    toa = {"S": P * C, "C": C, "sub_t0": t0 + 60.0 * np.arange(n), "t_first": t0, "t_last": t0 + 60.0 * n,
+           "sub_s": 60.0, "knots": knots, "phi_k": (knots - t0) / per, "p_mean": per,
+           "freq_hz": 1413e6, "bw_hz": 32e6, "dt_s": PF.DT_S}
+    return {"toa": toa}, {"time_source": "pps", "time_pps_verified": 1}
+
+
+def test_weights_that_follow_interference_neither_create_nor_move_a_toa():
+    """A faint pulsar, and 25 minutes of a strong pulse-shaped signal 0.012
+    of a period early in the last segment (the 2026-10-04 case): the
+    weights pile onto it, so the weighted segment reads well above the
+    equal one. It must not be written on that S/N, and where it is written
+    its phase must not have been moved by the weights."""
+    n = 960
+    amps = np.full(n, 0.25)
+    r, attrs = _synthetic_analysis(amps, 2.0, junk=(900, 925, 3.0, -0.012), seed=3)
+    toas = T.toas_for_recording("x_pulsar.h5", segments=4, analysis=(r, attrs))
+    seg3 = [t for t in toas if t["name"].endswith("_s3")][0]
+    whole = [t for t in toas if t["name"] == "x_pulsar.h5"][0]
+    for t in (seg3, whole):
+        if t["scint_weighted"]:
+            assert abs(t["tau"]) < 0.006, t                      # not dragged to the junk's phase
+        else:
+            assert t["unweighted_because"]
+    kept = T.writable(toas)
+    for t in kept:
+        assert t["snr_equal"] >= T.min_snr(t["name"])
+
+
+def test_choose_fit_keeps_the_weighted_fit_when_it_agrees():
+    fit_w = {"tau": 0.0010, "sigma_tau": 0.0008, "snr": 20}
+    fit_e = {"tau": 0.0004, "sigma_tau": 0.0010, "snr": 16}
+    assert T._choose_fit(fit_w, fit_e)[1] is True
+    fit_w["tau"] = -0.0121
+    f, used, why = T._choose_fit(fit_w, fit_e)
+    assert used is False and f is fit_e and "sigma" in why
