@@ -1,0 +1,18 @@
+{
+ "v": 0.09799273493178169,
+ "x": -0.18007822295326117,
+ "y": 0.6961376499738977,
+ "v_err": 0.08335672307714774,
+ "x_err": 0.05555513404793207,
+ "y_err": 0.07105918832929413,
+ "sense": 1,
+ "p_linear": 0.7190520107010239,
+ "fitted_utc": "2026-12-09T12:37Z",
+ "minutes": 73469,
+ "recordings": 74,
+ "template": "epn_hx97b_1410",
+ "note": "profile = I + v V + x (Q cos2q + U sin2q) + y (-Q sin2q + U cos2q), q the pulsar's parallactic angle; fitted by tools/pulsar_feed_polarisation.fit on the stored 60 s pieces, nights lined up on the timing fit",
+ "use_for_timing": false,
+ "timing_test": "2026-12-09: the archive re-timed with polarised templates was worse than with Stokes I - nights chi2 80.1/64 vs 73.9/64, rms 464 vs 450 us; segments 1.28 vs 1.20 chi2 per segment - so TOAs stay on Stokes I. The stack's better shape fit (63.9/30 -> 50.2/27) is mostly the night-averaged shape, a constant that timing does not see; the parallactic-angle dependence, the part timing would use, is not modelled well enough by this fit to beat its errors.",
+ "feed": "the feed fitted since the 2026-09-22 swap, as mounted on 2026-12-09; refit, and repeat the timing test, after any change of feed or of its mounting or rotation"
+}

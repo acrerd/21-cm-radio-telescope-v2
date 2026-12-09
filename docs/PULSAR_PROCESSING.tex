@@ -346,7 +346,21 @@ The template is the EPN 1410\,MHz Stokes-$I$ profile (hx97b, Effelsberg, 4096 bi
 \end{itemize}
 Each is applied as a boxcar through its transfer function, a sinc. The main peak is placed at phase 0.5 and the template normalised to a peak of one.
 
-Our single feed sees $I$ plus a mixture of $Q$, $U$ and $V$, so our profile shape differs slightly from $I$. A constant difference becomes a phase offset, which the timing fit absorbs. One that changes with parallactic angle through a track would show as TOAs that depend on hour angle, and has to be tested for.
+\subsection{The feed's polarisation in the template}
+\label{sec:poltemplate}
+Our single feed is linear and the mount alt-az, so the feed turns against the sky with the pulsar's parallactic angle $q$, which runs from $-75^\circ$ to $+75^\circ$ through a night. The profile we record is therefore not Stokes $I$ but
+\[
+I + v\,V + x\,(Q\cos 2q + U\sin 2q) + y\,(-Q\sin 2q + U\cos 2q),
+\]
+and \psr{}'s components are linearly polarised by different amounts, so the shape changes through the night. Fitted with $I$ alone, a 4\,h segment's TOA follows the angle: on a synthetic night through this feed the segments moved by up to 0.3\,ms, against errors of 0.3--0.9\,ms on real ones.
+
+The feed's response $(v, x, y)$ is a calibration, kept in \code{pulsar\_timing/feed\_polarisation.json}. It is fitted by \code{tools/pulsar\_feed\_polarisation.fit} on the stored 60\,s pieces, each night lined up on the timing fit, with an $I$ amplitude per recording and the polarisation terms common to all. On 1224\,h to 9 December: linear $x = -0.18 \pm 0.06$, $y = +0.70 \pm 0.07$ ($p_L = 0.72$), circular $v = +0.10 \pm 0.08$. The angle carries Faraday rotation and the EPN reference as well as the feed's orientation, so it is not the feed's angle on the dish. The fit settles the sense in which $q$ turns the feed against the sky's $Q/U$, which the October analysis of 204\,h could not: with one sense the stack's on-pulse $\chi^2$ falls from 63.9 for 30 degrees of freedom ($I$ alone) to 50.2 for 27, and with the other it does not move (64.3). Adding a further 0.9\,ms Gaussian blur takes it to 40.7 for 26, and the residual then has no structure. About half of that blur is the night-to-night alignment (0.45\,ms rms); the rest is unexplained.
+
+\paragraph{Tried for timing, and not used.} The code fits a TOA with the template its own data record (\code{pulsar\_toa.pol\_template}): the four profiles smoothed as the $I$ template is, combined with the span's $\langle\cos 2q\rangle$ and $\langle\sin 2q\rangle$ over its pieces, each piece weighted by its signal in that fold; a session's terms come from its pieces' stored terms (\code{pol\_terms\_w}, \code{pol\_terms\_e}); such a TOA would be labelled \code{-tmpl epn\_hx97b\_1410\_pol}. The whole archive was re-timed that way on 9 December, and it came out \emph{worse} than with $I$ alone: night $\chi^2$ 80.1 against 73.9 for 64 degrees of freedom, rms 464 against 450\,\textmu s, and 1.28 against 1.20 per segment. The night TOAs moved by $\pm74$\,\textmu s. So the TOAs stay on Stokes $I$: the calibration file says \code{use\_for\_timing: false}, which \code{feed\_polarisation()} honours, and the archive was re-timed back.
+
+The likely reading is that the stack's better fit came mostly from the night-averaged shape, a constant difference that timing does not see, while the part that depends on $q$, which is all timing could use, is not modelled well enough by this fit to beat its own errors. That part was never tested on its own here; the October shuffle test (the same fit with each night's angles permuted) is the test to run before trying again, and Faraday rotation by the ionosphere (a few degrees between day and night at this rotation measure) is not in the model.
+
+The response belongs to this feed as it is mounted. A new feed, or this one rotated or remounted, changes $(v, x, y)$: refit it, and repeat the timing test before deciding again.
 
 \subsection{Fit}
 The run's 1024-bin profile $p$ is fitted as
@@ -439,6 +453,7 @@ Location & In git & Contents \\
 \code{pulsar\_timing/profiles/<rec>.npz} & yes & each run's whole-run fold: 1024-bin $\sum wy$ and $\sum w$ at the absolute phase, with \code{phase\_offset}, \code{row\_centre}, \code{nbins}, frequency, bandwidth, time span, clock source, \code{pps}, \code{session}, and the calibration: \code{cal\_t\_sys\_k}, \code{cal\_effective\_area\_m2}, and \code{cal\_recorded} (1 if taken from the recording, 0 if from the calibration in force when the profile was stored) \\
 \code{data/pulsar\_subprofiles/<rec>.npz} & no & each run's 60\,s pieces at 256 bins (float32 $\sum wy$, $\sum w$ per piece), its scintillation factors, piece times and phase convention, about 2\,MB a night, for profile-shape work such as a search for mode changes. Written with every stored profile, and for older recordings by a backfill after each pulsar run (below); regenerated from the recordings \\
 \code{pulsar\_templates/} & yes & EPN template and its source file (CC BY 4.0, attribution in README) \\
+\code{pulsar\_timing/feed\_polarisation.json} & yes & the feed's fitted response to $Q$, $U$, $V$ (\S\ref{sec:poltemplate}), with its errors, date and data span; \code{use\_for\_timing: false} and the timing test's result \\
 \code{data/presto/} & no & \code{.fil} exports and prepfold output \\
 \bottomrule
 \end{longtable}

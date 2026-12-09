@@ -168,23 +168,111 @@ def dispersion_smear_s(freq_hz, bw_hz, dm=None):
     return PF.K_DM_S * dm * (1.0 / f_lo ** 2 - 1.0 / f_hi ** 2)
 
 
-def template(nbins=TOA_BINS, dt_s=1e-3, bw_hz=32e6, freq_hz=1413e6, period_s=None):
-    """The EPN profile as our fold would record it: main peak at phase 0.5,
-    smoothed by one row, the band's dispersion sweep and one fold bin (each a
-    boxcar), baseline zero, peak one."""
+def _smoothed_stokes(nbins, dt_s, bw_hz, freq_hz, period_s=None, keys="I"):
+    """The EPN Stokes profiles as our fold would record them: main peak at
+    phase 0.5, smoothed by one row, the band's dispersion sweep and one fold
+    bin (each a boxcar), each less its median. Not normalised."""
     d = np.load(TEMPLATE_FILE)
-    t_ms, I = d["t_ms"], d["I"]
+    t_ms = d["t_ms"]
     P = period_s or PF.period_at(1790000000.0)
-    # the EPN profile on a fine grid of phase, main peak (t = 0) at 0.5
     m = nbins * 8
     ph = (np.arange(m) + 0.5) / m
     src_ph = 0.5 + t_ms / (1e3 * P)
     order = np.argsort(src_ph % 1.0)
-    fine = np.interp(ph, (src_ph % 1.0)[order], I[order], period=1.0)
-    for w in (dt_s / P, dispersion_smear_s(freq_hz, bw_hz) / P, 1.0 / nbins):
-        fine = _circular_boxcar(fine, w)
-    prof = fine.reshape(nbins, 8).mean(axis=1)
-    prof -= np.median(prof)
+    out = {}
+    for k in keys:
+        fine = np.interp(ph, (src_ph % 1.0)[order], d[k][order], period=1.0)
+        for w in (dt_s / P, dispersion_smear_s(freq_hz, bw_hz) / P, 1.0 / nbins):
+            fine = _circular_boxcar(fine, w)
+        prof = fine.reshape(nbins, 8).mean(axis=1)
+        out[k] = prof - np.median(prof)
+    return out
+
+
+def template(nbins=TOA_BINS, dt_s=1e-3, bw_hz=32e6, freq_hz=1413e6, period_s=None):
+    """The EPN Stokes I profile as our fold would record it (_smoothed_stokes),
+    baseline zero, peak one."""
+    prof = _smoothed_stokes(nbins, dt_s, bw_hz, freq_hz, period_s)["I"]
+    return prof / prof.max()
+
+
+# ---------------------------------------------------------------------------
+# the feed's polarisation (2026-12-09)
+#
+# The feed is linear (tools/pulsar_feed_polarisation.py) and the mount alt-az,
+# so the feed turns against the sky with the pulsar's parallactic angle q and
+# the profile we record is I + v V + x (Q cos 2q + U sin 2q) + y (-Q sin 2q +
+# U cos 2q), not I: B0329+54's components are linearly polarised by different
+# amounts. On 1224 h to 2026-12-09 that model took the stack's on-pulse chi2
+# from 63.9/30 (I alone) to 50.2/27, 40.7/26 with a further 0.9 ms of blur,
+# and the residual left no structure. A run or segment is fitted with the
+# template averaged over its own minutes' angles, weighted by their signal.
+
+FEED_POL_FILE = os.path.join(TOA_DIR, "feed_polarisation.json")
+POL_SUFFIX = "_pol"
+
+
+def feed_polarisation(for_timing=True):
+    """The fitted feed response {v, x, y, sense, ...}, or None (then the
+    templates are Stokes I alone). With `for_timing`, None also when the
+    file says `use_for_timing: false` - as it does since 2026-12-09, when
+    the archive re-timed with these templates came out worse than with
+    Stokes I (nights chi2 80.1 against 73.9 for 64, segments 1.28 against
+    1.20 a segment): the improvement in the stack's shape was mostly its
+    night-averaged part, which timing does not see."""
+    try:
+        with open(FEED_POL_FILE) as fh:
+            d = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    if not all(k in d for k in ("v", "x", "y")):
+        return None
+    if for_timing and not d.get("use_for_timing", False):
+        return None
+    return d
+
+
+def parallactic_angle_deg(t_unix):
+    """B0329+54's parallactic angle at the site, degrees east of north
+    (tools/pulsar_feed_polarisation.parallactic_deg)."""
+    from astropy.time import Time
+    import astropy.units as u
+    import observatory
+    lat = math.radians(observatory.SITE_LAT_DEG)
+    dec = math.radians(PF.B0329["dec_deg"])
+    lst = Time(np.atleast_1d(np.asarray(t_unix, float)), format="unix").sidereal_time(
+        "apparent", longitude=observatory.SITE_LON_DEG * u.deg).deg
+    h = np.radians(lst - PF.B0329["ra_deg"])
+    return np.degrees(np.arctan2(np.sin(h) * math.cos(lat),
+                                 math.sin(lat) * math.cos(dec) - math.cos(lat) * math.sin(dec) * np.cos(h)))
+
+
+def angle_terms(t_mid, signal, feed=None):
+    """(<cos 2q>, <sin 2q>, sum of weights) over pieces at times t_mid,
+    weighted by each piece's signal; None without a feed model."""
+    feed = feed if feed is not None else feed_polarisation()
+    if feed is None:
+        return None
+    w = np.clip(np.asarray(signal, float), 0.0, None)
+    if not w.sum() > 0:
+        return None
+    q = np.radians(parallactic_angle_deg(t_mid)) * int(feed.get("sense", 1))
+    return float(np.sum(w * np.cos(2 * q)) / w.sum()), float(np.sum(w * np.sin(2 * q)) / w.sum()), float(w.sum())
+
+
+def pol_template(terms, nbins=TOA_BINS, dt_s=1e-3, bw_hz=32e6, freq_hz=1413e6, feed=None):
+    """The template a span records: I + v V + x (Q c + U s) + y (-Q s + U c)
+    with (c, s) its signal-weighted <cos 2q>, <sin 2q>, peak one. The
+    phase axis is the I template's, main peak at 0.5, so a TOA means the
+    same thing with either. Stokes I alone without terms or a feed model."""
+    feed = feed if feed is not None else feed_polarisation()
+    if terms is None or feed is None:
+        return template(nbins, dt_s, bw_hz, freq_hz)
+    c, s_ = terms[0], terms[1]
+    st = _smoothed_stokes(nbins, dt_s, bw_hz, freq_hz, keys="IQUV")
+    peak = st["I"].max()
+    prof = (st["I"] + feed["v"] * st["V"] + feed["x"] * (c * st["Q"] + s_ * st["U"])
+            + feed["y"] * (-s_ * st["Q"] + c * st["U"])) / peak
     return prof / prof.max()
 
 
@@ -377,16 +465,42 @@ def toas_for_recording(path, segments=1, tmpl=None, pulsar=None, analysis=None):
         spans += [(edges[i], edges[i + 1], "%s_s%d" % (base, i)) for i in range(segments)]
     # one set of weights for the run; a segment takes its own pieces' share
     f, winfo = scintillation_weights(toa["S"], toa["C"], tm)
+    # the feed's polarisation: each span's template from its own minutes'
+    # parallactic angles, weighted by their signal in that fold - noise
+    # weight times the scintillation estimate (times it again when weighted)
+    feed = feed_polarisation() if tmpl is None else None
+    t_mid = np.asarray(toa["sub_t0"], float) + 0.5 * float(toa["sub_s"])
+    cw = np.asarray(toa["C"], float).mean(axis=1)
+    sig_e = cw * f
+    sig_w = cw * f * f
+    t0 = np.asarray(toa["sub_t0"], float)
+
+    def span_template(t_a, t_b, signal):
+        if feed is None:
+            return tm, None
+        sel = np.ones(len(t0), bool)
+        if t_a is not None:
+            sel &= t0 >= t_a
+        if t_b is not None:
+            sel &= t0 < t_b
+        terms = angle_terms(t_mid[sel], signal[sel], feed)
+        if terms is None:
+            return tm, None
+        return pol_template(terms, TOA_BINS, toa["dt_s"], toa["bw_hz"] or 8e6, toa["freq_hz"], feed), terms
     out = []
     for t_a, t_b, name in spans:
         prof, lo, hi = span_profile(toa, t_a, t_b, weights=f)
         if lo is None:
             continue
-        fit = fit_shift(prof, tm)
+        tm_w, terms_w = span_template(t_a, t_b, sig_w if winfo["applied"] else sig_e)
+        fit = fit_shift(prof, tm_w)
+        terms = terms_w
         weighted, why = bool(winfo["applied"]), ("" if winfo["applied"] else winfo["reason"])
         if weighted:
-            fit_e = fit_shift(span_profile(toa, t_a, t_b)[0], tm)
+            tm_e, terms_e = span_template(t_a, t_b, sig_e)
+            fit_e = fit_shift(span_profile(toa, t_a, t_b)[0], tm_e)
             fit, weighted, why = _choose_fit(fit, fit_e)
+            terms = terms_w if weighted else terms_e
             snr_equal = fit_e["snr"]
         else:
             snr_equal = fit["snr"]
@@ -400,7 +514,9 @@ def toas_for_recording(path, segments=1, tmpl=None, pulsar=None, analysis=None):
             "tobs_s": hi - lo, "bw_mhz": (toa["bw_hz"] or 0.0) / 1e6, "pps": pps,
             "time_source": str(attrs.get("time_source", "host")),
             "time_marks_exact": int(attrs.get("time_marks_exact", 0)),
-            "template": TEMPLATE_NAME, "toa_bins": TOA_BINS, "phase_offset": PF.B0329["phase_offset"],
+            "template": TEMPLATE_NAME + (POL_SUFFIX if terms else ""),
+            "pol_cos2q": terms[0] if terms else None, "pol_sin2q": terms[1] if terms else None,
+            "toa_bins": TOA_BINS, "phase_offset": PF.B0329["phase_offset"],
         })
     return out
 
@@ -437,6 +553,8 @@ def session_toa(session, tmpl=None):
         CE = ce_ if CE is None else CE + ce_
         pps = int(d["pps"]) if "pps" in d.files else int(str(d["time_source"]) == "pps")
         pieces.append({"t0": float(d["t_first_unix"]), "t1": float(d["t_last_unix"]), "weighted": weighted,
+                       "terms_w": d["pol_terms_w"] if "pol_terms_w" in d.files else None,
+                       "terms_e": d["pol_terms_e"] if "pol_terms_e" in d.files else None,
                        "freq_hz": float(d["freq_hz"]), "bw_hz": float(d["bw_hz"]),
                        "dt_s": float(d["dt_s"]), "pps": pps,
                        "exact": int(d["time_marks_exact"]) if "time_marks_exact" in d.files else 0})
@@ -445,13 +563,28 @@ def session_toa(session, tmpl=None):
     prof = np.where(C > 0, S / np.maximum(C, 1e-300), 0.0)
     first = pieces[0]
     tm = tmpl if tmpl is not None else template(TOA_BINS, first["dt_s"], first["bw_hz"] or 8e6, first["freq_hz"])
-    fit = fit_shift(prof, tm)
-    fit_e = fit_shift(np.where(CE > 0, SE / np.maximum(CE, 1e-300), 0.0), tm)
+    feed = feed_polarisation() if tmpl is None else None
+
+    def session_terms(key):
+        """The pieces' angle terms combined by their signal weights; None
+        if any piece lacks them."""
+        ts_ = [p[key] for p in pieces]
+        if feed is None or any(t is None or not np.all(np.isfinite(t)) for t in ts_):
+            return None
+        w = np.array([t[2] for t in ts_])
+        return (float(np.sum(w * [t[0] for t in ts_]) / w.sum()),
+                float(np.sum(w * [t[1] for t in ts_]) / w.sum()), float(w.sum()))
+    terms_w, terms_e = session_terms("terms_w"), session_terms("terms_e")
+    tm_w = pol_template(terms_w, TOA_BINS, first["dt_s"], first["bw_hz"] or 8e6, first["freq_hz"], feed) if terms_w else tm
+    tm_e = pol_template(terms_e, TOA_BINS, first["dt_s"], first["bw_hz"] or 8e6, first["freq_hz"], feed) if terms_e else tm
+    fit = fit_shift(prof, tm_w)
+    fit_e = fit_shift(np.where(CE > 0, SE / np.maximum(CE, 1e-300), 0.0), tm_e)
     weighted, why = all(p["weighted"] for p in pieces), ""
     if weighted:
         fit, weighted, why = _choose_fit(fit, fit_e)
     else:
         fit, why = fit_e, "a piece stored without weighted sums"
+    terms = terms_w if weighted else terms_e
     dur = np.array([p["t1"] - p["t0"] for p in pieces])
     mids = np.array([0.5 * (p["t0"] + p["t1"]) for p in pieces])
     t_mid = float(np.sum(dur * mids) / np.sum(dur)) if dur.sum() > 0 else float(mids[0])
@@ -470,7 +603,8 @@ def session_toa(session, tmpl=None):
         "snr_equal": fit_e["snr"], "scint_weighted": int(weighted), "unweighted_because": why,
         "time_source": "pps" if all(p["pps"] for p in pieces) else "host",
         "time_marks_exact": int(all(p["exact"] for p in pieces)),
-        "template": TEMPLATE_NAME, "toa_bins": TOA_BINS, "phase_offset": PF.B0329["phase_offset"],
+        "template": TEMPLATE_NAME + (POL_SUFFIX if terms else ""), "pol_cos2q": terms[0] if terms else None,
+        "pol_sin2q": terms[1] if terms else None, "toa_bins": TOA_BINS, "phase_offset": PF.B0329["phase_offset"],
     }
 
 
@@ -624,7 +758,16 @@ def cache_profile(path, toa, attrs=None):
     C_half = np.array([toa["C"][m].sum(axis=0) for m in halves])
     Sw_half = np.array([weighted_sums(toa["S"][m], toa["C"][m], f[m])[0] for m in halves])
     Cw_half = np.array([weighted_sums(toa["S"][m], toa["C"][m], f[m])[1] for m in halves])
+    # the angle terms of each fold, so a session's template can be built
+    # from its pieces (pol_template): NaN without a feed model
+    t_mid = np.asarray(toa["sub_t0"], float) + 0.5 * float(toa["sub_s"])
+    cw = np.asarray(toa["C"], float).mean(axis=1)
+    feed = feed_polarisation()
+    te = angle_terms(t_mid, cw * f, feed) if feed else None
+    tw = angle_terms(t_mid, cw * f * (f if winfo["applied"] else 1.0), feed) if feed else None
+    nan3 = (float("nan"),) * 3
     np.savez(out, S=toa["S"].sum(axis=0), C=toa["C"].sum(axis=0), Sw=Sw, Cw=Cw,
+             pol_terms_e=np.array(te or nan3), pol_terms_w=np.array(tw or nan3),
              S_half=S_half, C_half=C_half, Sw_half=Sw_half, Cw_half=Cw_half,
              scint_weighted=int(winfo["applied"]), hours=(toa["t_last"] - toa["t_first"]) / 3600.0,
              phase_offset=PF.B0329["phase_offset"], row_centre=PF.ROW_CENTRE, nbins=TOA_BINS,

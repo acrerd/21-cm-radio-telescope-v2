@@ -19,6 +19,8 @@
  "time_source": "pps",
  "time_marks_exact": 1,
  "template": "epn_hx97b_1410",
+ "pol_cos2q": null,
+ "pol_sin2q": null,
  "toa_bins": 1024,
  "phase_offset": 0.3105
 }

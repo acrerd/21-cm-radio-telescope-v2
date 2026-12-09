@@ -589,3 +589,44 @@ def test_the_60s_pieces_are_stored_and_backfilled_until_the_deadline(tmp_path, m
     os.utime(recs[2], (_time.time() + 5, _time.time() + 5))      # the recording changed since
     lines = list(T.backfill_subprofiles(_time.time() - 1, obs_dir=str(obs), fold=fold))
     assert folded == [] and lines and lines[0].startswith("stopped before 20261203")
+
+
+def test_a_polarised_feed_is_timed_without_an_hour_angle_bias(tmp_path, monkeypatch):
+    """Pieces recorded through a linear feed whose view of the profile turns
+    with parallactic angle (here 16 h through transit): fitted with Stokes
+    I alone, the 4 h segments' phases follow the angle; with the feed's
+    response the template follows it too and every segment sits at zero."""
+    import json as _json
+    feed = {"v": 0.0, "x": 0.0, "y": 0.9, "sense": 1, "use_for_timing": True}
+    fp = tmp_path / "feed.json"
+    fp.write_text(_json.dumps(feed))
+    n = 960
+    t0 = 1796566338.0                                     # 2026-12-06 14:12 UTC, a real night's start
+    t_mid = t0 + 60.0 * np.arange(n) + 30.0
+    q = np.radians(T.parallactic_angle_deg(t_mid))
+    rng = np.random.default_rng(2)
+    rows = [T.pol_template((np.cos(2 * a), np.sin(2 * a), 1.0), T.TOA_BINS, PF.DT_S, 32e6, 1413e6, feed)
+            for a in q]
+    P = 1e-4 * np.array(rows) + rng.normal(0, 3e-7, (n, T.TOA_BINS))
+    C = np.full_like(P, 50.0)
+    knots = t0 + 60.0 * np.arange(n + 2)
+    toa = {"S": P * C, "C": C, "sub_t0": t0 + 60.0 * np.arange(n), "t_first": t0, "t_last": t0 + 60.0 * n,
+           "sub_s": 60.0, "knots": knots, "phi_k": (knots - t0) / 0.7145, "p_mean": 0.7145,
+           "freq_hz": 1413e6, "bw_hz": 32e6, "dt_s": PF.DT_S}
+    analysis = ({"toa": toa}, {"time_source": "pps", "time_pps_verified": 1})
+    plain = T.toas_for_recording("x_pulsar.h5", segments=4, analysis=analysis)   # no feed model: Stokes I
+    monkeypatch.setattr(T, "FEED_POL_FILE", str(fp))
+    pol = T.toas_for_recording("x_pulsar.h5", segments=4, analysis=analysis)
+    seg = lambda ts: np.array([t["tau"] for t in ts if "_s" in t["name"]])
+    assert all(t["template"].endswith("_pol") for t in pol) and not any(t["template"].endswith("_pol") for t in plain)
+    assert np.max(np.abs(seg(pol))) < 2e-4                       # the polarised template removes it
+    assert np.ptp(seg(plain)) > 5 * np.ptp(seg(pol))             # Stokes I follows the angle
+
+
+def test_a_feed_model_marked_not_for_timing_leaves_stokes_i(tmp_path, monkeypatch):
+    import json as _json
+    fp = tmp_path / "feed.json"
+    fp.write_text(_json.dumps({"v": 0.1, "x": -0.2, "y": 0.7, "sense": 1, "use_for_timing": False}))
+    monkeypatch.setattr(T, "FEED_POL_FILE", str(fp))
+    assert T.feed_polarisation() is None
+    assert T.feed_polarisation(for_timing=False)["y"] == 0.7

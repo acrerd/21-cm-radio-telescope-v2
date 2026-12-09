@@ -1028,7 +1028,11 @@ def plot_recording(path, out_path, pulsar=None, pdf_path=None):
                   color="C0", lw=1.2, baseline=None, label="all runs (%d, %.1f h)" % (len(used), hours)
                   + _stack_alignment_label(acc.get("aligned")))
         a2.axhline(0, color="k", lw=0.5)
-        a2.plot(ph, model * ysc2, color="C3", lw=1.0, alpha=0.4, label="EPN 1410 MHz, fitted")
+        # in the data's own 2.8 ms steps: a smooth line at the fit's 0.7 ms
+        # showed the template's narrow peaks, which no 2.8 ms step can, and
+        # made the data look smoother than it is (2026-12-09)
+        a2.stairs((model * ysc2).reshape(-1, g).mean(axis=1), np.linspace(0, 1, T.TOA_BINS // g + 1),
+                  color="C3", lw=1.0, alpha=0.7, baseline=None, label="EPN 1410 MHz, fitted, same steps")
         a2.axvline(0.5, color="0.5", lw=0.6, ls=":")
         a2.set_xlim(0.25, 0.75)                          # the pulse and its outriders, stretched
         fw = T.fit_shift(acc["profile_weighted"], tm) if acc.get("profile_weighted") is not None else None

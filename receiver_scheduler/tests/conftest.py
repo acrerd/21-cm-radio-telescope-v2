@@ -129,3 +129,16 @@ def _keep_tests_out_of_the_pulsar_subprofiles(tmp_path_factory):
     pulsar_toa.SUBPROFILE_DIR = str(tmp_path_factory.mktemp("subprofiles"))
     yield
     pulsar_toa.SUBPROFILE_DIR = real
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _keep_tests_off_the_fitted_feed_polarisation(tmp_path_factory):
+    """Tests fit TOAs with Stokes I templates unless they set a feed model
+    themselves (2026-12-09): the fitted one in pulsar_timing/ would make
+    every synthetic TOA depend on the observatory's latest calibration."""
+    import pulsar_toa
+
+    real = pulsar_toa.FEED_POL_FILE
+    pulsar_toa.FEED_POL_FILE = str(tmp_path_factory.mktemp("feed") / "feed_polarisation.json")
+    yield
+    pulsar_toa.FEED_POL_FILE = real

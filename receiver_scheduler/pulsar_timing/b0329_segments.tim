@@ -186,3 +186,9 @@ C a within-run check, never to be fitted together with that file.
 20261206_141214_pulsar.h5_p 1411.930000 61380.9637561231079 125.542 ar -pps 1 -snr 42.3 -tobs 64261 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
 20261206_141214_pulsar.h5_s2 1411.930000 61381.0571580975999 162.415 ar -pps 1 -snr 32.7 -tobs 16080 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
 20261206_141214_pulsar.h5_s3 1411.930000 61381.2429283837229 393.932 ar -pps 1 -snr 13.5 -tobs 16021 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+20261207_140845_pulsar.h5_s0 1411.930000 61381.6825149615192 384.029 ar -pps 1 -snr 13.8 -tobs 16080 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+20261207_140845_pulsar.h5_p 1411.930000 61381.9613234347519 308.810 ar -pps 1 -snr 17.2 -tobs 64258 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+20261207_140845_pulsar.h5_s3 1411.930000 61382.2404878129313 731.517 ar -pps 1 -snr 7.3 -tobs 16018 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 0
+20261208_140416_pulsar.h5_s0 1411.930000 61382.6793968773275 224.793 ar -pps 1 -snr 23.6 -tobs 16080 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+20261208_140416_pulsar.h5_s1 1411.930000 61382.8655147890360 937.331 ar -pps 1 -snr 5.7 -tobs 16080 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
+20261208_140416_pulsar.h5_p 1411.930000 61382.9585530972343 211.089 ar -pps 1 -snr 25.2 -tobs 64318 -bw 32.0 -be b200 -fe sawbird -tmpl epn_hx97b_1410 -sw 1
