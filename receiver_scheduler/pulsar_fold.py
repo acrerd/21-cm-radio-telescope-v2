@@ -921,7 +921,21 @@ def plot_recording(path, out_path, pulsar=None, pdf_path=None):
     # not pin the axis at zero and cut off the noise that dips below it.
     ph64 = (np.arange(nb) + 0.5) / nb
     off64 = np.abs(ph64 - 0.5) > 0.1
+    # Lined up on the timing fit, as the stack is (2026-12-11): the fold's
+    # hard-wired ephemeris is ~2 parts in 1e9 off in frequency, so each night
+    # folded on it lands ~0.17 ms earlier than the last (12 ms early by
+    # December). The run is moved by the fitted model's difference from that
+    # ephemeris at its middle, not by its own residual, so the residual stays
+    # visible; display only, the TOA is fitted on the unmoved fold. Without
+    # a fit (a file outside the observations folder) nothing moves.
+    shift = 0.0
+    align = T.timing_alignment(fitres) if fitres else None
+    if align:
+        t_mid = 0.5 * (toa["t_first"] + toa["t_last"])
+        shift = float(align("", t_mid / 86400.0 + 40587.0))
     p0 = 100 * np.array(r["profile_predicted"])
+    if shift:
+        p0 = T._rotated(p0, shift)
     p0 = p0 - np.median(p0[off64])
     # Calibrated: % of total power -> antenna temperature (mK), the axis the
     # profile is drawn on. Without a calibration it falls back to %.
@@ -935,6 +949,9 @@ def plot_recording(path, out_path, pulsar=None, pdf_path=None):
     a0.stairs(np.concatenate([p0, p0]) * ysc, edges, color="C0", lw=1.6, baseline=None)
     a0.axhline(0, color="k", lw=0.5)
     a0.grid(alpha=0.3)
+    if shift:
+        a0.text(0.01, 0.97, "phase on the timing fit (%+.1f ms)" % (shift * r["period_topo_mean_s"] * 1e3),
+                transform=a0.transAxes, ha="left", va="top", fontsize=8, color="0.3")
     flux = ""
     if t_sys:
         a0.set_ylabel("antenna temperature (mK)")
@@ -958,6 +975,8 @@ def plot_recording(path, out_path, pulsar=None, pdf_path=None):
     # zeroing hides shows as bright bands across the whole phase - drawn the
     # same twice, the panel said nothing the left half had not.
     raw = 100 * np.array(r["subints"])
+    if raw.size and shift:
+        raw = T._rotated_rows(raw, shift)
     if raw.size:
         sub = raw - np.median(raw[:, off64], axis=1)[:, None]
         sig = np.median(1.4826 * np.median(np.abs(sub[:, off64]), axis=1))
